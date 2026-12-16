@@ -51,7 +51,7 @@ struct DeskbitApp: App {
         }
         if args.dropFirst().first == "--agent" {
             guard args.count == 4, (try? Agents.local.update(args[2], args[3])) != nil else {
-                FileHandle.standardError.write(Data("Usage: Deskbit --agent NAME running|waiting|ready|failed|clear\n".utf8))
+                FileHandle.standardError.write(Data("Usage: Deskbit --agent NAME running|waiting|failed|clear\n".utf8))
                 exit(2)
             }
             exit(0)

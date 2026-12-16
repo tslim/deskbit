@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 enum Phase: String, Codable, CaseIterable {
-    case running, waiting, ready, failed
+    case running, waiting, failed
 }
 
 struct Agent: Codable, Identifiable, Equatable {
@@ -28,7 +28,7 @@ struct Agents {
 
     func update(_ id: String, _ state: String, now: Date = Date()) throws {
         let url = try file(id)
-        if state == "clear" {
+        if state == "clear" || state == "ready" {
             if unlink(url.path) != 0, errno != ENOENT {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }

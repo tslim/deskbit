@@ -3,11 +3,11 @@ import Testing
 @testable import Deskbit
 
 @Test func directDashboardUsesOnlyImagePackets() {
-    let jpeg = Data([0xff, 0xd8, 0xff, 0xd9])
-    let request = MiniToo.Request.dashboard(jpeg)
-    #expect(request.packets == Packets.image(jpeg))
+    let image = Data([0x11, 0, 0])
+    let request = MiniToo.Request.dashboard(image)
+    #expect(request.packets == Packets.image(image))
     #expect(request.returnClock == nil)
-    #expect(MiniToo.Request.dashboard(jpeg, returnTo: 848).returnClock == 848)
+    #expect(MiniToo.Request.dashboard(image, returnTo: 848).returnClock == 848)
     #expect(MiniToo.Request.clock(848).packets == [Packets.clock(848)])
     #expect(MiniToo.Request.find.packets.isEmpty)
 }

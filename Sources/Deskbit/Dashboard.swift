@@ -11,12 +11,12 @@ struct Dashboard {
     }
 
     @MainActor
-    func jpeg(clock: Date? = nil) -> Data? {
-        render(previewTime: clock).representation(using: .jpeg, properties: [.compressionFactor: 0.95])
+    func lossless(clock: Date? = nil, alternate: Bool = false) -> Data? {
+        Lossless.rgb(render(previewTime: clock, alternate: alternate)).flatMap(Lossless.compress)
     }
 
     @MainActor
-    func render(previewTime: Date? = nil) -> NSBitmapImageRep {
+    func render(previewTime: Date? = nil, alternate: Bool = false) -> NSBitmapImageRep {
         let canvas = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 128,
                                       bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                       isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -51,6 +51,32 @@ struct Dashboard {
         rect(0, 0, 160, 128, ground)
         image("Kinabalu", 0, 0, 160, 68)
         if let previewTime {
+            if alternate {
+                rect(89, 15, 3, 1, peach)
+                rect(90, 14, 1, 3, peach)
+                rect(90, 15, 1, 1, cream)
+                rect(100, 6, 1, 1, 0x976f98)
+
+                let sun = 0xffe69a, sky = 0x644679, wing = 0x422e56
+                for (x, y, background) in [(95, 24, sky), (103, 20, sun)] {
+                    rect(x, y, 1, 1, background)
+                    rect(x + 4, y, 1, 1, sun)
+                    rect(x, y + 2, 1, 1, wing)
+                    rect(x + 4, y + 2, 1, 1, wing)
+                }
+
+                let lake = 0x995679
+                rect(103, 57, 13, 1, lake)
+                rect(101, 57, 10, 1, peach)
+                rect(113, 57, 5, 1, cream)
+                rect(98, 60, 22, 1, lake)
+                rect(100, 60, 14, 1, peach)
+                rect(116, 60, 6, 1, peach)
+                rect(105, 63, 8, 1, lake)
+                rect(103, 63, 9, 1, sun)
+                rect(102, 65, 8, 1, lake)
+                rect(106, 65, 6, 1, peach)
+            }
             let calendar = Calendar(identifier: .gregorian)
             let hour = calendar.component(.hour, from: previewTime)
             let minute = calendar.component(.minute, from: previewTime)
@@ -85,7 +111,7 @@ struct Dashboard {
             for (x, digit) in zip([6, 24, 48, 66], numerals) {
                 glyph(digits[digit], x: x, y: 6, scale: 3)
             }
-            glyph([0,0,16,0,0,16,0], x: 42, y: 6, scale: 3)
+            if !alternate { glyph([0,0,16,0,0,16,0], x: 42, y: 6, scale: 3) }
 
             let day = calendar.component(.day, from: previewTime)
             let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]

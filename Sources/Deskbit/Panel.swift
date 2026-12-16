@@ -38,8 +38,10 @@ struct Panel: View {
                 configuration
             } else {
                 let dashboard = monitor.dashboard
-                TimelineView(.everyMinute) { context in
-                    let bitmap = dashboard.render(previewTime: context.date)
+                let interval = monitor.animated ? 0.5 : 60.0
+                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: interval)) { context in
+                    let alternate = monitor.animated && context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) >= 0.5
+                    let bitmap = dashboard.render(previewTime: context.date, alternate: alternate)
                     Image(nsImage: NSImage(cgImage: bitmap.cgImage!, size: NSSize(width: 160, height: 128)))
                         .interpolation(.none).resizable().frame(width: 320, height: 256)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -74,7 +76,7 @@ struct Panel: View {
                                 Text(agent.id).lineLimit(1)
                                 Spacer()
                                 Text(agent.phase.rawValue.capitalized)
-                                if agent.phase == .ready || agent.phase == .failed {
+                                if agent.phase == .failed {
                                     Button("Dismiss") {
                                         do { try Agents.local.update(agent.id, "clear") }
                                         catch { panel.failure = "Cannot dismiss session." }
@@ -118,12 +120,12 @@ struct Panel: View {
     }
 
     private func sendDashboard(returnTo clock: Int? = nil) {
-        guard let jpeg = monitor.dashboard.jpeg() else {
+        guard let image = monitor.dashboard.lossless() else {
             panel.failure = "Could not create the dashboard image."
             return
         }
         panel.failure = ""
-        link.start(.dashboard(jpeg, returnTo: clock))
+        link.start(.dashboard(image, returnTo: clock))
     }
 
     private var piHint: String {
@@ -185,6 +187,8 @@ struct Panel: View {
                 Text(panel.piError).font(.caption).foregroundStyle(.red)
             }
             Divider()
+            Toggle("Animate dashboard", isOn: $monitor.animated)
+                .help("Blink the colon and animate the sunset. Two frames take longer to send.")
             DisclosureGroup("Native clock and timed preview") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Set clock changes the face. Only use a known clock ID. Preview requests that face after 10 seconds.")

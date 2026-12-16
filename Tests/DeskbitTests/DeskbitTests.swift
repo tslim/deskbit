@@ -88,10 +88,14 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
     defer { try? FileManager.default.removeItem(at: folder) }
     try agents.update("a", "running")
     try agents.update("b", "waiting")
-    try agents.update("a", "ready")
     let panel = Dashboard(agents: agents.read())
     #expect(panel.agents.count == 2)
-    #expect(panel.attention == 2)
+    #expect(panel.attention == 1)
+    try agents.update("a", "ready")
+    #expect(agents.read().map(\.phase) == [.waiting])
+    #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("a.json").path))
+    try agents.update("a", "failed")
+    #expect(Dashboard(agents: agents.read()).attention == 2)
     try agents.update("a", "clear")
     #expect(agents.read().map(\.phase) == [.waiting])
     #expect(throws: Agents.Fault.invalidEvent) { try agents.update("../b", "clear") }
@@ -199,7 +203,7 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
     #expect(!icons.contains(blank))
     #expect(Set(icons).count == Phase.allCases.count)
     for (i, expected) in icons.enumerated() {
-        #expect(try icon(Phase.allCases, x: 8 + 37*i) == expected)
+        #expect(try icon(Phase.allCases, x: 8 + (148 / Phase.allCases.count)*i) == expected)
     }
 }
 
@@ -207,10 +211,10 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
     let panel = Dashboard(providers: read([row("codex",week), row("claude",week)]))
     let bitmap = panel.render()
     #expect(bitmap.pixelsWide == 160 && bitmap.pixelsHigh == 128)
-    let jpeg = try #require(bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.95]))
-    let packets = Packets.image(jpeg)
+    let image = try #require(panel.lossless())
+    let packets = Packets.image(image)
     let content = packets.dropFirst().flatMap { $0.dropFirst(8) }
-    #expect(Array(content.prefix(7)) == [0x23,1,0,150,8,10,1])
-    #expect(Data(content.dropFirst(11)) == jpeg)
+    #expect(Array(content.prefix(7)) == [0x23,1,0,150,8,10,0])
+    #expect(Data(content.dropFirst(11)) == image)
     #expect(packets.allSatisfy { $0.count <= 264 })
 }

@@ -4,13 +4,18 @@ Deskbit is a macOS menu bar app for the Divoom MiniToo. It draws a 160 × 128 da
 
 ## Build and open the app
 
-Use macOS 14 or later and the Swift 6 command line tools. Run these commands in the repository root:
+Deskbit targets macOS 14 or later. Use the Swift 6 command line tools and Homebrew. Build on a Mac with a compatible LZO library. A Homebrew bottle built for a newer macOS release can raise the minimum OS version. The app includes the LZO library and its license.
+
+Run these commands in the repository root:
 
 ```sh
+brew install pkgconf lzo
 scripts/test.sh
 scripts/build.sh
 open .build/Deskbit.app
 ```
+
+To test the Pi extension, run `node --test Tests/Pi/deskbit.test.mjs` with Node.js 24 or later.
 
 Click the monitor icon in the menu bar. It shows **D** when idle, **`>_`** while an agent works, and **!** when an agent needs your attention. On first launch, **Live dashboard** is off. To export the current usage and agent data to a new PNG without a device, run:
 
@@ -34,7 +39,11 @@ Close the Divoom phone app and keep one MiniToo in range. Click the Deskbit menu
 
 Deskbit updates the clock every minute and watches the agent folder for changes. It groups changes that arrive within 150 ms. It sends updated usage and meetings when new readings change the display. These checks do not increase the frequency of CodexBar or Google Calendar requests.
 
-Deskbit sends one image at a time. If data changes during a transfer, Deskbit checks the latest state after the MiniToo acknowledges the last packet. It skips duplicate images. The Live status shows the last acknowledgement time and transfer duration, not the time it takes the speaker to draw the image.
+**Settings → Animate dashboard** adds a blinking colon, a twinkling star, birds that flap their wings, and ripples on the lake. Live mode sends two frames together at 500 ms per frame. The MiniToo plays them locally. This takes longer to send than a still image. Turn off animation for faster updates. Snapshots and PNG exports are still images.
+
+Deskbit compresses each frame with LZO1X and checks that it decodes to the original RGB pixels. This removes the loading hourglass on the tested MiniToo (firmware 2.4.0). Deskbit waits for the MiniToo to accept each live upload. It then sends up to four data packets at a time and checks every acknowledgement. If a batch times out, Deskbit reconnects and retries with fewer packets. The time in the menu measures the transfer, not how long the MiniToo takes to draw the image.
+
+Deskbit sends one update at a time. If data changes during a transfer, Deskbit checks the latest state after the MiniToo acknowledges the last packet. It skips duplicate images.
 
 You can close the menu. The Mac must stay awake and Deskbit must stay open. The MiniToo displays the last image if updates stop. After a successful live connection, Deskbit saves the Bluetooth identifier on this Mac. It reconnects and sends the dashboard when you open the app or log in with **Launch at Login** enabled. If the display is unavailable, Deskbit waits 15 seconds after a failed attempt and retries the same device. It does not switch to another speaker.
 
@@ -48,15 +57,19 @@ Click **Preview for 10 seconds**. Keep Deskbit open and the Mac awake. After the
 
 ## Connect data sources
 
-- **Usage:** Install [CodexBar](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit requests OAuth usage every five minutes. It shows only recent weekly readings. The bars show the percentage used, not the percentage left. The dollar amounts are today's local API cost estimates in USD, not subscription charges. Missing costs stay blank.
-- **Calendar:** In Settings, enter the email of a Google account that has Calendar access in `gog`. Select **Save calendar**. Deskbit uses that account for read-only requests without changing your system default. Leave **Calendar ID** blank or use `primary` for the account's own calendar. For a shared calendar, enter its ID instead. Clear **Google account** and save to turn off Calendar. If you previously entered only a calendar email, confirm the suggested account before the first request. The menu shows the next timed meeting in the next seven days. The dashboard shows the meeting title and start time. Long titles end with an ellipsis. If several meetings start at the same time, the dashboard shows the count and the menu lists the titles. The title can remain visible on the speaker after disconnection. Deskbit skips declined, cancelled, and all-day events.
-- **Agents:** A local command reports one state per session. A new state replaces the previous one. Waiting, ready, and failed sessions count as needing attention. Report `clear` when a session closes. Deskbit ignores records after 24 hours. For Pi, use the installer below.
+- **Usage:** Install [CodexBar](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit requests OAuth usage and daily costs every minute. It shows only recent weekly readings. The bars show the percentage used, not the percentage left. The dollar amounts are today's local API cost estimates in USD, not subscription charges. Missing costs stay blank.
+- **Calendar:** In Settings, enter the email of a Google account that has Calendar access in `gog`. Select **Save calendar**. Deskbit checks that calendar every five minutes without changing your system default. Manual refresh checks both CodexBar and Calendar. Leave **Calendar ID** blank or use `primary` for the account's own calendar. For a shared calendar, enter its ID instead. Clear **Google account** and save to turn off Calendar. If you previously entered only a calendar email, confirm the suggested account before the first request. The menu shows the next timed meeting in the next seven days. The dashboard shows the meeting title and start time. Long titles end with an ellipsis. If several meetings start at the same time, the dashboard shows the count and the menu lists the titles. The title can remain visible on the speaker after disconnection. Deskbit skips declined, cancelled, and all-day events.
+- **Agents:** A local command reports one state per session. A new state replaces the previous one. Only waiting and failed sessions need attention. Report `clear` when a task finishes or the session closes. Older clients can still send `ready` to clear a task. Deskbit ignores records after 24 hours. For Pi, use the installer below.
 
 ### Pi coding agent
 
 Open **Settings → Install Pi extension**. Deskbit copies the bundled extension to `~/.pi/agent/extensions/deskbit.ts`. It does not replace an existing extension. Start a new Pi session or run `/reload` in each open session.
 
-Each session reports its project folder name, a random suffix, its state, and a timestamp. No prompts or replies are stored. Blocking extension dialogs during a run show **Waiting**. Deskbit shows **Ready** or **Failed** only after retries and follow-ups finish. Dismiss a result in Deskbit or start another task. Interrupting a run, closing the session, or reloading Pi clears the entry.
+Each session reports its project folder name, a random suffix, its state, and a timestamp. No prompts or replies are stored. Blocking dialogs show **Waiting** until you respond.
+
+In the Pi terminal, a new reply also shows **Waiting**. Pi has no read receipts. Deskbit treats a return to the pane (if the terminal reports focus), typing, clicking, or scrolling as a read. If a reply ends in a question mark, it stays **Waiting** until you send another prompt. Background runs do not create unread alerts. Deskbit does not save keystrokes or message content.
+
+If a task fails, click **Dismiss** to clear its status or start another task. Interrupting a run, closing the session, or reloading Pi clears the entry.
 
 For a command-line install, run `~/Applications/Deskbit.app/Contents/MacOS/Deskbit --install-pi-extension`. To uninstall, remove the installed `deskbit.ts` and reload Pi.
 
@@ -66,7 +79,6 @@ For a command-line install, run `~/Applications/Deskbit.app/Contents/MacOS/Deskb
 app=.build/Deskbit.app/Contents/MacOS/Deskbit
 "$app" --agent project-a running
 "$app" --agent project-a waiting
-"$app" --agent project-a ready
 "$app" --agent project-a clear
 ```
 
@@ -75,5 +87,7 @@ Use a unique session name with letters, digits, dots, underscores, or hyphens. T
 ## References
 
 - [MiniToo Bluetooth Low Energy packets and JPEG transfers](https://github.com/neon9809/hermes-minitoo/blob/main/references/protocol.md)
+- [Lossless MiniToo frames](https://github.com/sirnugget11/divoom-minitoo-dotnet/blob/main/docs/live-streaming-without-spinner-or-checkerboard.md)
+- [MiniToo live animation format](https://github.com/bugzmanov/divoom-minitoo/blob/main/FINDINGS.md#8i-live-status-animation-via-spp_app_new_gif_cmd2020-0x8b--works)
 - [Native clock selector for Bluetooth Classic](https://github.com/d03n3rfr1tz3/hass-divoom/blob/main/tests/goldens/MiniToo/show_clock_id.txt)
 - [Codex and Claude icons from LobeHub](https://github.com/lobehub/lobe-icons)

@@ -20,8 +20,8 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     private var packets: ArraySlice<[UInt8]> = []
     private var frameStarted: TimeInterval = 0
     var onLiveReady: (@MainActor () -> Void)?
-    private var number = 0
-    private var awaitingReply = false
+    private var transfer = PacketWindow()
+    private var liveBatchLimit = 4
     enum Request {
         case find
         case live
@@ -32,7 +32,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             switch self {
             case .find, .live: return []
             case .clock(let id): return [Packets.clock(id)]
-            case .dashboard(let jpeg, _): return Packets.image(jpeg)
+            case .dashboard(let image, _): return Packets.image(image)
             }
         }
 
@@ -46,8 +46,6 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     var isLive: Bool { live != nil }
     private var request = Request.find
     @Published private(set) var testedClock: Int?
-    private var wire = Data()
-    private var reply = Data()
 
     func resumeLiveIfNeeded() {
         guard !busy, !isLive, let session = LiveDashboard.resume(from: .standard) else { return }
@@ -73,7 +71,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         finish("Live updates off. The last image may remain on screen.")
     }
 
-    func updateLive(_ dashboard: Dashboard, at now: Date) {
+    func updateLive(_ dashboard: Dashboard, at now: Date, animated: Bool = false) {
         guard let live, !busy else { return }
         if radio == nil {
             if live.canRetry(at: now) { begin(.live) }
@@ -83,10 +81,10 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             finish("Connection lost.")
             return
         }
-        guard let jpeg = live.frame(dashboard, at: now) else { return }
+        guard let frame = live.frame(dashboard, at: now, animated: animated) else { return }
         busy = true
         frameStarted = ProcessInfo.processInfo.systemUptime
-        packets = Packets.image(jpeg)[...]
+        packets = Packets.image(frame.primary, alternate: frame.alternate)[...]
         send()
     }
 
@@ -94,9 +92,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         self.request = request
         packets = request.packets[...]
         busy = true
-        awaitingReply = false
         status = "Checking Bluetooth…"
-        number = 0
         radio = CBCentralManager(delegate: self, queue: .main)
         deadline(20, "Bluetooth unavailable. Check permission.")
     }
@@ -126,8 +122,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         devices.removeAll()
         request = .find
         packets.removeAll()
-        wire.removeAll()
-        reply.removeAll()
+        transfer = PacketWindow()
         if let live, live.target != nil {
             live.disconnected(at: Date())
             status = message + " Retrying in 15 seconds."
@@ -258,24 +253,26 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     }
 
     private func send() {
-        guard !awaitingReply, !packets.isEmpty else { return }
-        number += 1
-        awaitingReply = true
+        guard !transfer.awaitingReply, !packets.isEmpty else { return }
+        transfer.beginBatch(&packets, limit: isLive ? liveBatchLimit : 1)
         if case .clock = request { status = "Requesting native clock…" }
         else if status != "Sending dashboard…" { status = "Sending dashboard…" }
-        reply.removeAll()
-        wire = Packets.envelope(packets.removeFirst(), number: number)
-        deadline(4, "No acknowledgement. Check the display.")
+        schedule(4) { [weak self] in
+            guard let self else { return }
+            if self.transfer.batchSize > 1 {
+                self.liveBatchLimit = self.transfer.batchSize / 2
+                Self.log.info("Missing acknowledgement. Retrying with up to \(self.liveBatchLimit) packets.")
+            }
+            self.finish("No acknowledgement. Check the display.")
+        }
         writeNext()
     }
 
     private func writeNext() {
-        guard let device = peripheral, let writer, !wire.isEmpty, device.canSendWriteWithoutResponse else { return }
-        let part = wire.prefix(device.maximumWriteValueLength(for: .withoutResponse))
-        device.writeValue(part, for: writer, type: .withoutResponse)
-        wire.removeFirst(part.count)
-        if !wire.isEmpty {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in self?.writeNext() }
+        guard let device = peripheral, let writer else { return }
+        let limit = device.maximumWriteValueLength(for: .withoutResponse)
+        while device.canSendWriteWithoutResponse, let part = transfer.take(limit) {
+            device.writeValue(part, for: writer, type: .withoutResponse)
         }
     }
 
@@ -284,17 +281,10 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     }
 
     func peripheral(_ device: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard device === peripheral, characteristic.uuid == notifyID, awaitingReply,
-              let bytes = characteristic.value, error == nil, wire.isEmpty else { return }
-        reply.append(bytes)
-        guard reply.range(of: Packets.ack(number)) != nil else {
-            reply = Data(reply.suffix(6))
-            return
-        }
-        awaitingReply = false
-        reply.removeAll()
+        guard device === peripheral, characteristic.uuid == notifyID, error == nil,
+              let bytes = characteristic.value, transfer.receive(bytes) else { return }
         if !packets.isEmpty {
-            schedule(0.02) { [weak self] in self?.send() }
+            send()
         } else if isLive {
             let duration = ProcessInfo.processInfo.systemUptime - frameStarted
             Self.log.info("MiniToo acknowledged live dashboard in \(duration, privacy: .public) seconds")

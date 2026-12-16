@@ -12,12 +12,14 @@ import Testing
     try store.update("actual", "running", now: now)
     try store.update("future", "running", now: now.addingTimeInterval(3600))
     try store.update("expired", "waiting", now: now.addingTimeInterval(-86400))
-    try store.update("large", "ready", now: now)
+    try store.update("large", "running", now: now)
     let large = folder.appendingPathComponent("large.json")
     var padded = try Data(contentsOf: large)
     padded.append(Data(repeating: 32, count: 65536))
     try padded.write(to: large)
 
+    let completed = #"{"id":"older","phase":"ready","timestamp":\#(now.timeIntervalSinceReferenceDate)}"#
+    try Data(completed.utf8).write(to: folder.appendingPathComponent("older.json"))
     let pipe = folder.appendingPathComponent("waiting.json")
     try #require(mkfifo(pipe.path, 0o600) == 0)
     let link = folder.appendingPathComponent("link.json")

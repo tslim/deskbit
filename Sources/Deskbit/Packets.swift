@@ -15,10 +15,16 @@ enum Packets {
         [1] + Array("{\"ClockId\":\(id),\"Command\":\"Channel/SetClockSelectId\"}".utf8)
     }
 
-    static func image(_ jpeg: Data) -> [[UInt8]] {
-        var blob: [UInt8] = [0x23, 1, 0, 150, 8, 10, 1]
-        blob += little(jpeg.count, bytes: 4).reversed()
-        blob += jpeg
+    static func image(_ primary: Data, alternate: Data? = nil) -> [[UInt8]] {
+        let frames = [primary, alternate].compactMap { $0 }
+        let delay = alternate == nil ? 150 : 500
+        // MiniToo uses 8 × 10 cells, not pixel dimensions, in the live animation header.
+        var blob: [UInt8] = [0x23, UInt8(frames.count), UInt8(delay >> 8), UInt8(truncatingIfNeeded: delay), 8, 10]
+        for frame in frames {
+            blob.append(0) // LZO1X-compressed RGB888
+            blob += little(frame.count, bytes: 4).reversed()
+            blob += frame
+        }
         let length = little(blob.count, bytes: 4)
         var commands = [[0x8b, 0] + length]
         for i in stride(from: 0, to: blob.count, by: 256) {

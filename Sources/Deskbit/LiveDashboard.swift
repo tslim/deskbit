@@ -22,7 +22,13 @@ final class LiveDashboard {
         defaults.removeObject(forKey: displayKey)
     }
 
+    struct Frame: Equatable {
+        let primary: Data
+        let alternate: Data?
+    }
+
     private struct FrameKey: Equatable {
+        let animated: Bool
         let minute: Int
         let agents: [Phase: Int]
         let providers: [Provider]
@@ -30,7 +36,7 @@ final class LiveDashboard {
     }
 
     private var lastFrame: FrameKey?
-    private var lastImage: Data?
+    private var lastImage: Frame?
     private var retryAt: Date?
 
     func accepts(_ device: UUID) -> Bool {
@@ -49,14 +55,17 @@ final class LiveDashboard {
     }
 
     @MainActor
-    func frame(_ dashboard: Dashboard, at now: Date) -> Data? {
+    func frame(_ dashboard: Dashboard, at now: Date, animated: Bool = false) -> Frame? {
         let localSeconds = Int(now.timeIntervalSince1970) + TimeZone.current.secondsFromGMT(for: now)
-        let key = FrameKey(minute: localSeconds / 60, agents: dashboard.agentCounts,
+        let key = FrameKey(animated: animated, minute: localSeconds / 60, agents: dashboard.agentCounts,
                            providers: dashboard.providers, meeting: dashboard.meeting)
-        guard key != lastFrame, let jpeg = dashboard.jpeg(clock: now) else { return nil }
+        guard key != lastFrame, let primary = dashboard.lossless(clock: now) else { return nil }
+        let alternate = animated ? dashboard.lossless(clock: now, alternate: true) : nil
+        guard !animated || alternate != nil else { return nil }
+        let frame = Frame(primary: primary, alternate: alternate)
         lastFrame = key
-        guard jpeg != lastImage else { return nil }
-        lastImage = jpeg
-        return jpeg
+        guard frame != lastImage else { return nil }
+        lastImage = frame
+        return frame
     }
 }

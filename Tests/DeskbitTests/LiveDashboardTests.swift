@@ -8,19 +8,19 @@ import Testing
     let first = try #require(Readings.date("2026-12-16T15:59:59Z"))
     let next = first.addingTimeInterval(1)
     let frame = try #require(live.frame(dashboard, at: first))
-    #expect(frame == dashboard.jpeg(clock: first))
-    #expect(frame != dashboard.jpeg())
+    #expect(frame.primary == dashboard.lossless(clock: first))
+    #expect(frame.primary != dashboard.lossless())
     #expect(live.frame(dashboard, at: first) == nil)
     let midnight = try #require(live.frame(dashboard, at: next))
     #expect(midnight != frame)
-    #expect(midnight == dashboard.jpeg(clock: next))
+    #expect(midnight.primary == dashboard.lossless(clock: next))
     #expect(live.frame(dashboard, at: next.addingTimeInterval(59)) == nil)
 
     let wake = next.addingTimeInterval(3600)
     let updated = Dashboard(providers: [Provider(id: "codex", percent: 50, cost: nil, reset: nil)])
     let latest = try #require(live.frame(updated, at: wake))
-    #expect(latest == updated.jpeg(clock: wake))
-    #expect(latest != dashboard.jpeg(clock: wake))
+    #expect(latest.primary == updated.lossless(clock: wake))
+    #expect(latest.primary != dashboard.lossless(clock: wake))
     #expect(live.frame(updated, at: wake) == nil)
     #expect(live.frame(updated, at: next) != nil)
 }
@@ -50,7 +50,7 @@ import Testing
     for phase in Phase.allCases {
         dashboard.agents = [Agent(id: "first", phase: phase, timestamp: now)]
         let frame = try #require(live.frame(dashboard, at: now))
-        #expect(frame == dashboard.jpeg(clock: now))
+        #expect(frame.primary == dashboard.lossless(clock: now))
         dashboard.agents = [Agent(id: "renamed", phase: phase, timestamp: now.addingTimeInterval(1))]
         #expect(live.frame(dashboard, at: now) == nil)
     }
