@@ -17,7 +17,7 @@ import Testing
 }
 
 @Test @MainActor func animationKeepsTheClockDigitsAndDataStill() throws {
-    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let now = try #require(Readings.date("2026-12-16T18:04:00+08:00"))
     let board = Dashboard(providers: [Provider(id: "codex", percent: 42, cost: 2.1, reset: nil)])
     let first = try #require(board.render(previewTime: now).cgImage)
     let second = try #require(board.render(previewTime: now, alternate: true).cgImage)

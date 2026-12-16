@@ -1,6 +1,6 @@
 # Deskbit
 
-Deskbit is a macOS menu bar app for the Divoom MiniToo. It draws a 160 × 128 dashboard with the Kinabalu sunset. The Mac preview shows the local date and time and updates every minute. The exported PNG shows the time of export. Neither requires a speaker.
+Deskbit is a macOS menu bar app for the Divoom MiniToo. It draws a 160 × 128 dashboard with a view of Mount Kinabalu. The Mac preview shows the local date and time and updates every minute. The exported PNG shows the time of export. Neither requires a speaker.
 
 ## Build and open the app
 
@@ -37,9 +37,11 @@ To check the registration without opening the menu, run:
 
 Close the Divoom phone app and keep one MiniToo in range. Click the Deskbit menu bar icon and turn on **Live dashboard**. Allow Bluetooth access if prompted. You do not need a clock ID.
 
+The landscape follows the sun in Kota Kinabalu, Sabah, even when you travel. Deskbit calculates the sun’s position offline. Sunrise and sunset colors appear when the sun is between 6° below and 6° above the horizon. The night scene starts at the end of civil twilight. The clock and date still use the Mac’s time zone.
+
 Deskbit updates the clock every minute and watches the agent folder for changes. It groups changes that arrive within 150 ms. It sends updated usage and meetings when new readings change the display. These checks do not increase the frequency of CodexBar or Google Calendar requests.
 
-**Settings → Animate dashboard** adds a blinking colon, a twinkling star, birds that flap their wings, and ripples on the lake. Live mode sends two frames together at 500 ms per frame. The MiniToo plays them locally. This takes longer to send than a still image. Turn off animation for faster updates. Snapshots and PNG exports are still images.
+**Settings → Animate dashboard** adds a blinking colon and lake ripples. Birds flap their wings and stars twinkle when visible. Live mode sends two frames together at 500 ms per frame. The MiniToo plays them locally. This takes longer to send than a still image. Turn off animation for faster updates. Snapshots and PNG exports are still images.
 
 Deskbit compresses each frame with LZO1X and checks that it decodes to the original RGB pixels. This removes the loading hourglass on the tested MiniToo (firmware 2.4.0). Deskbit waits for the MiniToo to accept each live upload. It then sends up to four data packets at a time and checks every acknowledgement. If a batch times out, Deskbit reconnects and retries with fewer packets. The time in the menu measures the transfer, not how long the MiniToo takes to draw the image.
 

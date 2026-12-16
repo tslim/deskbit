@@ -49,34 +49,10 @@ struct Dashboard {
 
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
         rect(0, 0, 160, 128, ground)
-        image("Kinabalu", 0, 0, 160, 68)
+        let sky = Kinabalu.at(previewTime ?? Date())
+        let background = sky.rawValue + (previewTime != nil && alternate ? "-alt" : "")
+        image(background, 0, 0, 160, 68)
         if let previewTime {
-            if alternate {
-                rect(89, 15, 3, 1, peach)
-                rect(90, 14, 1, 3, peach)
-                rect(90, 15, 1, 1, cream)
-                rect(100, 6, 1, 1, 0x976f98)
-
-                let sun = 0xffe69a, sky = 0x644679, wing = 0x422e56
-                for (x, y, background) in [(95, 24, sky), (103, 20, sun)] {
-                    rect(x, y, 1, 1, background)
-                    rect(x + 4, y, 1, 1, sun)
-                    rect(x, y + 2, 1, 1, wing)
-                    rect(x + 4, y + 2, 1, 1, wing)
-                }
-
-                let lake = 0x995679
-                rect(103, 57, 13, 1, lake)
-                rect(101, 57, 10, 1, peach)
-                rect(113, 57, 5, 1, cream)
-                rect(98, 60, 22, 1, lake)
-                rect(100, 60, 14, 1, peach)
-                rect(116, 60, 6, 1, peach)
-                rect(105, 63, 8, 1, lake)
-                rect(103, 63, 9, 1, sun)
-                rect(102, 65, 8, 1, lake)
-                rect(106, 65, 6, 1, peach)
-            }
             let calendar = Calendar(identifier: .gregorian)
             let hour = calendar.component(.hour, from: previewTime)
             let minute = calendar.component(.minute, from: previewTime)
@@ -116,7 +92,6 @@ struct Dashboard {
             let day = calendar.component(.day, from: previewTime)
             let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
             let month = months[calendar.component(.month, from: previewTime) - 1]
-            rect(121, 5, 35, 9, 0x332f59)
             for (i, letter) in month.enumerated() {
                 if let rows = letters[letter] { glyph(rows, x: 122 + 6*i, y: 6, scale: 1) }
             }
