@@ -17,7 +17,7 @@ open .build/Deskbit.app
 
 To test the Pi extension, run `node --test Tests/Pi/deskbit.test.mjs` with Node.js 24 or later.
 
-Click the monitor icon in the menu bar. It shows **D** when idle, **`>_`** while an agent works, and **!** when an agent needs your attention. On first launch, **Live dashboard** is off. To export the current usage and agent data to a new PNG without a device, run:
+Click the MiniToo icon in the menu bar. It shows **D** when idle, **`>_`** while an agent works, and **!** when an agent needs your attention. On first launch, **Live dashboard** is off. To export the current usage and agent data to a new PNG without a device, run:
 
 ```sh
 .build/Deskbit.app/Contents/MacOS/Deskbit --preview /tmp/deskbit.png
