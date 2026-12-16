@@ -30,19 +30,13 @@ import Testing
         return try crop(first) != crop(second)
     }
     #expect(try changed(42, 6, 5, 23))
-    #expect(try changed(87, 12, 7, 7))
-    for (x, y) in [(95, 24), (103, 20)] {
-        for tip in [x, x + 4] {
-            #expect(try changed(tip, y, 1, 1))
-            #expect(try changed(tip, y + 2, 1, 1))
-        }
-        #expect(try !changed(x + 1, y, 3, 3))
-    }
-    #expect(try changed(96, 55, 28, 11))
+    #expect(try changed(85, 6, 30, 14))
+    #expect(try changed(36, 82, 92, 17))
+    #expect(try !changed(0, 34, 160, 34))
     #expect(try !changed(0, 0, 42, 32))
     #expect(try !changed(48, 0, 36, 32))
     #expect(try !changed(120, 0, 40, 16))
-    #expect(try !changed(0, 68, 160, 60))
+    #expect(try !changed(0, 108, 160, 20))
 }
 
 @Test @MainActor func blinkingDoesNotRequireNewBluetoothTransfers() throws {

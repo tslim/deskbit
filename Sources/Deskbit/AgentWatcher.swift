@@ -4,6 +4,8 @@ import Darwin
 @MainActor
 final class AgentWatcher {
     private let source: DispatchSourceFileSystemObject
+    private let changed: @MainActor () -> Void
+    private var processes: [pid_t: DispatchSourceProcess] = [:]
     private var pending = false
 
     var active: Bool { !source.isCancelled }
@@ -15,6 +17,7 @@ final class AgentWatcher {
         } catch { return nil }
         let fd = open(agents.directory.path, O_EVTONLY | O_CLOEXEC)
         guard fd >= 0 else { return nil }
+        self.changed = changed
         source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd,
             eventMask: [.write, .rename, .delete, .revoke], queue: .main)
         source.setCancelHandler { close(fd) }
@@ -36,5 +39,25 @@ final class AgentWatcher {
         source.activate()
     }
 
-    deinit { source.cancel() }
+    func track(_ agents: [Agent]) {
+        let pids = Set(agents.compactMap(\.pid))
+        for pid in processes.keys where !pids.contains(pid) {
+            processes.removeValue(forKey: pid)?.cancel()
+        }
+        for pid in pids where processes[pid] == nil {
+            let exit = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+            exit.setEventHandler { [weak self] in
+                guard let self else { return }
+                self.processes.removeValue(forKey: pid)?.cancel()
+                self.changed()
+            }
+            processes[pid] = exit
+            exit.activate()
+        }
+    }
+
+    deinit {
+        source.cancel()
+        for process in processes.values { process.cancel() }
+    }
 }

@@ -38,10 +38,11 @@ struct Panel: View {
                 configuration
             } else {
                 let dashboard = monitor.dashboard
+                let preview = monitor.liveDashboard
                 let interval = monitor.animated ? 0.5 : 60.0
                 TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: interval)) { context in
                     let alternate = monitor.animated && context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) >= 0.5
-                    let bitmap = dashboard.render(previewTime: context.date, alternate: alternate)
+                    let bitmap = preview.render(previewTime: context.date, alternate: alternate)
                     Image(nsImage: NSImage(cgImage: bitmap.cgImage!, size: NSSize(width: 160, height: 128)))
                         .interpolation(.none).resizable().frame(width: 320, height: 256)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -187,8 +188,14 @@ struct Panel: View {
                 Text(panel.piError).font(.caption).foregroundStyle(.red)
             }
             Divider()
+            Picker("Live view", selection: $monitor.clockOnly) {
+                Text("Dashboard").tag(false)
+                Text("Clock and date").tag(true)
+            }.pickerStyle(.segmented)
             Toggle("Animate dashboard", isOn: $monitor.animated)
-                .help("Blink the colon and animate the sunset. Two frames take longer to send.")
+                .help("Animate the live view and the landscape during sleep.")
+            Text("When your Mac sleeps, Deskbit tries to show the landscape without the time or data.")
+                .font(.caption).fixedSize(horizontal: false, vertical: true)
             DisclosureGroup("Native clock and timed preview") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Set clock changes the face. Only use a known clock ID. Preview requests that face after 10 seconds.")

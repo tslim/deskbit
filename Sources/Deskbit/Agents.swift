@@ -9,6 +9,7 @@ struct Agent: Codable, Identifiable, Equatable {
     let id: String
     let phase: Phase
     let timestamp: Date
+    var pid: pid_t?
 }
 
 struct Agents {
@@ -41,7 +42,20 @@ struct Agents {
         try data.write(to: url, options: .atomic)
     }
 
-    private func record(at url: URL) -> Agent? {
+    private enum Owner { case alive, gone, unknown }
+
+    private func owner(_ pid: pid_t, at timestamp: Date) -> Owner {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout.size(ofValue: info))
+        let count = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size)
+        guard count == size else { return count <= 0 && errno == ESRCH ? .gone : .unknown }
+        guard info.pbi_uid == getuid(), info.pbi_status != SZOMB else { return .gone }
+        // A process born after the report cannot be the one that wrote it.
+        let start = Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000
+        return start <= timestamp.timeIntervalSince1970 + 0.001 ? .alive : .gone
+    }
+
+    private func record(at url: URL, now: Date) -> Agent? {
         let descriptor = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard descriptor >= 0 else { return nil }
         defer { close(descriptor) }
@@ -49,17 +63,34 @@ struct Agents {
         guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
               info.st_size > 0, info.st_size <= 4096 else { return nil }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
-        guard let data = try? handle.read(upToCount: Int(info.st_size)) else { return nil }
-        return try? JSONDecoder().decode(Agent.self, from: data)
+        guard let data = try? handle.read(upToCount: Int(info.st_size)),
+              var agent = try? JSONDecoder().decode(Agent.self, from: data),
+              (try? file(agent.id).lastPathComponent) == url.lastPathComponent else { return nil }
+        let age = now.timeIntervalSince(agent.timestamp)
+        guard age > -60 else { return nil }
+        if let pid = agent.pid {
+            guard pid > 1, agent.id.hasPrefix("pi-") else { return nil }
+            switch owner(pid, at: agent.timestamp) {
+            case .alive:
+                return agent
+            case .gone:
+                var current = stat()
+                if lstat(url.path, &current) == 0, current.st_dev == info.st_dev, current.st_ino == info.st_ino {
+                    _ = unlink(url.path)
+                }
+                return nil
+            case .unknown:
+                agent.pid = nil
+            }
+        }
+        return age < 86400 ? agent : nil
     }
 
     func read(now: Date = Date()) -> [Agent] {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return files.compactMap { url -> Agent? in
-            guard url.pathExtension == "json", let agent = record(at: url),
-                  (try? file(agent.id).lastPathComponent) == url.lastPathComponent,
-                  (-60..<86400).contains(now.timeIntervalSince(agent.timestamp)) else { return nil }
-            return agent
+            guard url.pathExtension == "json" else { return nil }
+            return record(at: url, now: now)
         }.sorted { $0.timestamp > $1.timestamp }
     }
 }

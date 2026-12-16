@@ -19,7 +19,7 @@ function publish(id: string, phase: Phase | null): void {
     const timestamp = (Date.now() - swiftReferenceDate) / 1000;
     const temporary = path + ".tmp";
     try {
-        writeFileSync(temporary, JSON.stringify({ id, phase, timestamp }), { flag: "wx", mode: 0o600 });
+        writeFileSync(temporary, JSON.stringify({ id, phase, timestamp, pid: process.pid }), { flag: "wx", mode: 0o600 });
         renameSync(temporary, path);
     } finally {
         rmSync(temporary, { force: true });

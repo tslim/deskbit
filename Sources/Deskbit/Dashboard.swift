@@ -16,10 +16,15 @@ struct Dashboard {
     }
 
     @MainActor
+    static func canvas() -> NSBitmapImageRep? {
+        NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 128,
+                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                         isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+    }
+
+    @MainActor
     func render(previewTime: Date? = nil, alternate: Bool = false) -> NSBitmapImageRep {
-        let canvas = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 128,
-                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
-                                      isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let canvas = Self.canvas()!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: canvas)
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -50,8 +55,8 @@ struct Dashboard {
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
         rect(0, 0, 160, 128, ground)
         let sky = Kinabalu.at(previewTime ?? Date())
-        let background = sky.rawValue + (previewTime != nil && alternate ? "-alt" : "")
-        image(background, 0, 0, 160, 68)
+        let rows = min(providers.count, 2) + (agents.isEmpty ? 0 : 1) + (meeting == nil ? 0 : 1)
+        _ = sky.draw(clock: previewTime != nil, alternate: previewTime != nil && alternate, rows: rows)
         if let previewTime {
             let calendar = Calendar(identifier: .gregorian)
             let hour = calendar.component(.hour, from: previewTime)

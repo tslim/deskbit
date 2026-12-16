@@ -22,6 +22,10 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     var onLiveReady: (@MainActor () -> Void)?
     private var transfer = PacketWindow()
     private var liveBatchLimit = 4
+    private(set) var sleeping = false
+    private var pendingScene: LiveDashboard.Frame?
+    private var sleepDeadline: Task<Void, Never>?
+    private var allowSleep: (() -> Void)?
     enum Request {
         case find
         case live
@@ -48,13 +52,13 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     @Published private(set) var testedClock: Int?
 
     func resumeLiveIfNeeded() {
-        guard !busy, !isLive, let session = LiveDashboard.resume(from: .standard) else { return }
+        guard !sleeping, !busy, !isLive, let session = LiveDashboard.resume(from: .standard) else { return }
         live = session
         begin(.live)
     }
 
     func start(_ request: Request) {
-        guard !busy, !isLive else { return }
+        guard !sleeping, !busy, !isLive else { return }
         if let id = request.returnClock, testedClock != id { return }
         if case .clock(let id) = request {
             guard id > 0 else { return }
@@ -72,7 +76,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     }
 
     func updateLive(_ dashboard: Dashboard, at now: Date, animated: Bool = false) {
-        guard let live, !busy else { return }
+        guard let live, !busy, !sleeping else { return }
         if radio == nil {
             if live.canRetry(at: now) { begin(.live) }
             return
@@ -82,10 +86,44 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             return
         }
         guard let frame = live.frame(dashboard, at: now, animated: animated) else { return }
+        upload(frame)
+    }
+
+    private func upload(_ frame: LiveDashboard.Frame) {
         busy = true
         frameStarted = ProcessInfo.processInfo.systemUptime
-        packets = Packets.image(frame.primary, alternate: frame.alternate)[...]
+        packets = Packets.image(frame.primary, alternate: frame.alternate,
+                                delay: sleeping ? 1000 : 500)[...]
         send()
+    }
+
+    func prepareForSleep(at time: Date, animated: Bool, completion: @escaping () -> Void) {
+        guard !sleeping else { completion(); return }
+        sleeping = true
+        guard isLive else { completion(); return }
+        allowSleep = completion
+        guard peripheral?.state == .connected, writer != nil, live?.target != nil,
+              !busy || transfer.awaitingReply,
+              let scene = Kinabalu.at(time).ambient(animated: animated) else {
+            finish("Live dashboard paused.")
+            return
+        }
+        sleepDeadline = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            self?.finish("Sleep transfer timed out.")
+        }
+        if busy {
+            pendingScene = scene
+        } else {
+            upload(scene)
+        }
+    }
+
+    func wake() {
+        guard sleeping else { return }
+        if allowSleep != nil { finish("Cancelled sleep transfer.") }
+        sleeping = false
+        if isLive { begin(.live) }
     }
 
     private func begin(_ request: Request) {
@@ -112,9 +150,11 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     private func finish(_ message: String) {
         timeout?.cancel()
         timeout = nil
-        radio?.stopScan()
         peripheral?.delegate = nil
-        if let peripheral { radio?.cancelPeripheralConnection(peripheral) }
+        if let radio, radio.state == .poweredOn {
+            if radio.isScanning { radio.stopScan() }
+            if let peripheral { radio.cancelPeripheralConnection(peripheral) }
+        }
         radio?.delegate = nil
         radio = nil
         peripheral = nil
@@ -125,12 +165,19 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         transfer = PacketWindow()
         if let live, live.target != nil {
             live.disconnected(at: Date())
-            status = message + " Retrying in 15 seconds."
+            status = sleeping ? message : message + " Retrying in 15 seconds."
         } else {
             live = nil
             status = message
         }
         busy = false
+        pendingScene = nil
+        sleepDeadline?.cancel()
+        sleepDeadline = nil
+        let completion = allowSleep
+        allowSleep = nil
+        if completion != nil { Self.log.info("Sleep: \(message, privacy: .public)") }
+        completion?()
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
@@ -256,6 +303,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         guard !transfer.awaitingReply, !packets.isEmpty else { return }
         transfer.beginBatch(&packets, limit: isLive ? liveBatchLimit : 1)
         if case .clock = request { status = "Requesting native clock…" }
+        else if allowSleep != nil && pendingScene == nil { status = "Sending landscape…" }
         else if status != "Sending dashboard…" { status = "Sending dashboard…" }
         schedule(4) { [weak self] in
             guard let self else { return }
@@ -285,6 +333,11 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
               let bytes = characteristic.value, transfer.receive(bytes) else { return }
         if !packets.isEmpty {
             send()
+        } else if let scene = pendingScene {
+            pendingScene = nil
+            upload(scene)
+        } else if allowSleep != nil {
+            finish("Ambient landscape sent.")
         } else if isLive {
             let duration = ProcessInfo.processInfo.systemUptime - frameStarted
             Self.log.info("MiniToo acknowledged live dashboard in \(duration, privacy: .public) seconds")

@@ -35,7 +35,10 @@ function session(t, mode = "tui") {
 function states(...expected) {
     const records = readdirSync(directory).map(file => JSON.parse(readFileSync(join(directory, file))));
     assert.deepEqual(records.map(record => record.phase).sort(), expected.sort());
-    for (const record of records) assert.deepEqual(Object.keys(record).sort(), ["id", "phase", "timestamp"]);
+    for (const record of records) {
+        assert.deepEqual(Object.keys(record).sort(), ["id", "phase", "pid", "timestamp"]);
+        assert.equal(record.pid, process.pid);
+    }
 }
 
 test("new replies wait for interaction, not focus loss or terminal chatter", t => {

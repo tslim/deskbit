@@ -27,8 +27,13 @@ import Testing
         for alternate in [false, true] {
             let image = board.render(previewTime: date, alternate: alternate)
             let rgb = try #require(Lossless.rgb(image))
-            skies.insert(rgb[(160 * 30 * 3)..<(160 * 68 * 3)])
-            rows.insert(rgb.dropFirst(160 * 68 * 3))
+            var landscape = Data()
+            for y in 0..<108 {
+                let start = (160 * y + (y < 31 ? 84 : 0)) * 3
+                landscape.append(rgb[start..<((y + 1) * 160 * 3)])
+            }
+            skies.insert(landscape)
+            rows.insert(rgb.dropFirst(160 * 108 * 3))
             #expect(Lossless.compress(rgb) != nil)
         }
     }
