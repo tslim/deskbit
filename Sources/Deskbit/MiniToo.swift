@@ -3,10 +3,25 @@ import CoreBluetooth
 import Foundation
 import OSLog
 
+struct DisplayStatus {
+    enum Kind {
+        case idle, connecting, sending, success, warning, error
+        case delivered(seconds: TimeInterval)
+    }
+
+    let kind: Kind
+    let message: String
+
+    init(_ kind: Kind, _ message: String) {
+        self.kind = kind
+        self.message = message
+    }
+}
+
 // The central manager delivers both delegates on the main queue.
 @MainActor
 final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate, @preconcurrency CBPeripheralDelegate {
-    @Published private(set) var status = "No display changes"
+    @Published private(set) var status = DisplayStatus(.idle, "Live updates off")
     @Published private(set) var busy = false
     private static let log = Logger(subsystem: "com.tslim.deskbit", category: "Live")
     private let serviceID = CBUUID(string: "49535343-FE7D-4AE5-8FA9-9FAFD205E455")
@@ -48,7 +63,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         guard isLive else { return }
         LiveDashboard.forget(in: .standard)
         live = nil
-        finish("Live updates off. The last image may remain on screen.")
+        finish("Live updates off. The last image may remain on screen.", kind: .idle)
     }
 
     func updateLive(_ dashboard: Dashboard, at now: Date, animated: Bool = false) {
@@ -67,7 +82,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
 
     private func upload(_ frame: LiveDashboard.Frame) {
         busy = true
-        status = sleeping ? "Sending landscape…" : "Sending dashboard…"
+        status = DisplayStatus(.sending, sleeping ? "Sending landscape…" : "Sending dashboard…")
         frameStarted = ProcessInfo.processInfo.systemUptime
         packets = Packets.image(frame.primary, alternate: frame.alternate,
                                 delay: sleeping ? 1000 : 500)[...]
@@ -82,7 +97,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         guard peripheral?.state == .connected, writer != nil, live?.target != nil,
               !busy || transfer.awaitingReply,
               let scene = Kinabalu.at(time).ambient(animated: animated) else {
-            finish("Live dashboard paused.")
+            finish("Live dashboard paused.", kind: .idle)
             return
         }
         sleepDeadline = Task { [weak self] in
@@ -98,14 +113,14 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
 
     func wake() {
         guard sleeping else { return }
-        if allowSleep != nil { finish("Cancelled sleep transfer.") }
+        if allowSleep != nil { finish("Cancelled sleep transfer.", kind: .idle) }
         sleeping = false
         if isLive { begin() }
     }
 
     private func begin() {
         busy = true
-        status = "Checking Bluetooth…"
+        status = DisplayStatus(.connecting, "Checking Bluetooth…")
         radio = CBCentralManager(delegate: self, queue: .main)
         deadline(20, "Bluetooth unavailable. Check permission.")
     }
@@ -122,7 +137,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         schedule(seconds) { [weak self] in self?.finish(message) }
     }
 
-    private func finish(_ message: String) {
+    private func finish(_ message: String, kind: DisplayStatus.Kind = .error) {
         timeout?.cancel()
         timeout = nil
         peripheral?.delegate = nil
@@ -139,10 +154,10 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         transfer = PacketWindow()
         if let live, live.target != nil {
             live.disconnected(at: Date())
-            status = sleeping ? message : message + " Retrying in 15 seconds."
+            status = sleeping ? DisplayStatus(kind, message) : DisplayStatus(.warning, message + " Retrying in 15 seconds.")
         } else {
             live = nil
-            status = message
+            status = DisplayStatus(kind, message)
         }
         busy = false
         pendingScene = nil
@@ -172,7 +187,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             connect()
             return
         }
-        status = "Looking for MiniToo-App (up to 20 seconds)…"
+        status = DisplayStatus(.connecting, "Looking for MiniToo-App (up to 20 seconds)…")
         central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
         deadline(20, "No MiniToo-App found. Close the Divoom phone app and try again.")
         for device in central.retrieveConnectedPeripherals(withServices: [serviceID]) {
@@ -199,7 +214,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             finish("More than one MiniToo found. Keep only one in range.")
             return
         }
-        status = "MiniToo found. Checking for other displays…"
+        status = DisplayStatus(.connecting, "MiniToo found. Checking for other displays…")
         schedule(6) { [weak self] in self?.connect() }
     }
 
@@ -209,7 +224,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             finish("Found \(devices.count) MiniToo devices. Need exactly one.")
             return
         }
-        status = "Connecting…"
+        status = DisplayStatus(.connecting, "Connecting…")
         peripheral = device
         device.delegate = self
         deadline(15, "MiniToo connection timed out.")
@@ -243,7 +258,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             return
         }
         if !isLive {
-            finish("Found MiniToo display. No changes made.")
+            finish("Found MiniToo display. No changes made.", kind: .success)
             return
         }
         device.setNotifyValue(true, for: notify)
@@ -256,12 +271,12 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             finish("Different MiniToo detected.")
             return
         }
-        liveReady("Connected. Preparing live dashboard…")
+        liveReady(DisplayStatus(.connecting, "Connected. Preparing live dashboard…"))
     }
 
-    private func liveReady(_ message: String) {
+    private func liveReady(_ next: DisplayStatus) {
         timeout?.cancel()
-        status = message
+        status = next
         busy = false
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isLive, !self.busy else { return }
@@ -304,12 +319,12 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             pendingScene = nil
             upload(scene)
         } else if allowSleep != nil {
-            finish("Ambient landscape sent.")
+            finish("Ambient landscape sent.", kind: .success)
         } else if isLive {
             let duration = ProcessInfo.processInfo.systemUptime - frameStarted
             Self.log.info("MiniToo acknowledged live dashboard in \(duration, privacy: .public) seconds")
             let time = Date().formatted(date: .omitted, time: .standard)
-            liveReady("Live · \(time) · " + String(format: "%.1f s to send", duration))
+            liveReady(DisplayStatus(.delivered(seconds: duration), "Last sent \(time)"))
         }
     }
 }

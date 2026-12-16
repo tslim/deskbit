@@ -53,7 +53,7 @@ struct Panel: View {
                 dashboard
             }
         }
-        .frame(width: 320, height: 338, alignment: .topLeading)
+        .frame(width: 320, height: 322, alignment: .topLeading)
         .padding(14)
     }
 
@@ -90,7 +90,7 @@ struct Panel: View {
         let interval = monitor.animated ? 0.5 : 60.0
         let failures = monitor.dashboard.agents.filter { $0.phase == .failed }
         return ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: interval)) { context in
                     let alternate = monitor.animated && context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) >= 0.5
                     let bitmap = preview.render(previewTime: context.date, alternate: alternate)
@@ -99,13 +99,12 @@ struct Panel: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
                 .help("The clock uses your Mac’s time. Usage is weekly. Costs are today’s estimates in USD.")
-                Divider()
                 if let issue = monitor.calendarIssue {
-                    Text(issue).font(.callout).foregroundStyle(.secondary)
+                    statusRow(DisplayStatus(.warning, issue))
                 }
                 ForEach(failures) { agent in
                     HStack {
-                        Label(agent.id, systemImage: "exclamationmark.triangle").lineLimit(1)
+                        statusRow(DisplayStatus(.error, agent.id)).lineLimit(1)
                         Spacer()
                         Button("Dismiss") {
                             do {
@@ -115,9 +114,9 @@ struct Panel: View {
                         }
                     }
                 }
-                if !panel.failure.isEmpty { Text(panel.failure).foregroundStyle(.red) }
+                if !panel.failure.isEmpty { statusRow(DisplayStatus(.error, panel.failure)) }
                 HStack {
-                    Text(link.status).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    statusRow(link.status)
                     if !link.isLive {
                         Spacer()
                         Button("Find MiniToo") { link.start(.find) }
@@ -127,6 +126,33 @@ struct Panel: View {
                 }.frame(minHeight: 24)
             }
         }.scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func statusRow(_ status: DisplayStatus) -> some View {
+        let icon: (name: String, color: Color) = switch status.kind {
+        case .idle: ("pause.circle", .secondary)
+        case .connecting: ("antenna.radiowaves.left.and.right", .accentColor)
+        case .sending: ("arrow.up.circle.fill", .accentColor)
+        case .success, .delivered: ("checkmark.circle.fill", .green)
+        case .warning: ("exclamationmark.triangle.fill", .orange)
+        case .error: ("xmark.circle.fill", .red)
+        }
+        return HStack(spacing: 6) {
+            Image(systemName: icon.name)
+                .foregroundStyle(icon.color)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text(status.message).fixedSize(horizontal: false, vertical: true)
+            if case .delivered(let seconds) = status.kind {
+                Spacer()
+                Label(String(format: "%.1f s", seconds), systemImage: "stopwatch")
+                    .foregroundStyle(.secondary)
+                    .help("Time until the MiniToo acknowledged the update.")
+                    .accessibilityLabel(String(format: "Transfer time: %.1f seconds", seconds))
+            }
+        }
+        .font(link.isLive ? .callout : .caption)
+        .monospacedDigit()
     }
 
     private var generalSettings: some View {
@@ -212,7 +238,7 @@ struct Panel: View {
                 .toggleStyle(.switch)
                 .disabled(link.busy && !link.isLive)
                 .help("Deskbit reconnects when it opens. Turn off live updates to forget this display.")
-                Text(link.isLive ? link.status : "Connect to your MiniToo and keep it up to date.")
+                Text(link.isLive ? link.status.message : "Connect to your MiniToo and keep it up to date.")
                     .font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
         }
