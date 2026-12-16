@@ -42,7 +42,7 @@ final class Monitor: ObservableObject {
     @Published private var refreshTask: Task<Void, Never>?
     var refreshing: Bool { refreshTask != nil }
     @Published private(set) var updated: Date?
-    @Published private(set) var calendarStatus = "Calendar off"
+    @Published private(set) var calendarIssue: String?
     private var meetings: [Meeting] = []
     private var timer: Timer?
     private var watcher: AgentWatcher?
@@ -96,7 +96,7 @@ final class Monitor: ObservableObject {
         meetings = []
         dashboard.meeting = nil
         link.updateLive(liveDashboard, at: Date(), animated: animated)
-        calendarStatus = calendar.account.isEmpty ? "Calendar off" : "Checking calendar…"
+        calendarIssue = nil
         refresh()
     }
 
@@ -111,9 +111,9 @@ final class Monitor: ObservableObject {
                 guard !Task.isCancelled else { return }
                 meetings = fetched ?? []
                 if calendar.account.isEmpty {
-                    calendarStatus = calendar.suggestedAccount.isEmpty ? "Calendar off" : "Confirm your Google account in Settings"
+                    calendarIssue = calendar.suggestedAccount.isEmpty ? nil : "Confirm your Google account in Settings"
                 } else {
-                    calendarStatus = fetched == nil ? "Check Google Calendar access" : "No upcoming meetings"
+                    calendarIssue = fetched == nil ? "Check Google Calendar access" : nil
                 }
             }
             let providers = await usage

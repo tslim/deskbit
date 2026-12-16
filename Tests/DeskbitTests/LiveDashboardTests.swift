@@ -9,7 +9,6 @@ import Testing
     let next = first.addingTimeInterval(1)
     let frame = try #require(live.frame(dashboard, at: first))
     #expect(frame.primary == dashboard.lossless(clock: first))
-    #expect(frame.primary != dashboard.lossless())
     #expect(live.frame(dashboard, at: first) == nil)
     let midnight = try #require(live.frame(dashboard, at: next))
     #expect(midnight != frame)

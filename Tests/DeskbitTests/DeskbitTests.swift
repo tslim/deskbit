@@ -102,30 +102,26 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
     #expect(throws: Agents.Fault.invalidEvent) { try agents.update("c", "idle") }
 }
 
-@Test func nativeClockCommandAndEnvelope() {
-    let command = Packets.clock(848)
-    #expect(command == [1] + Array(#"{"ClockId":848,"Command":"Channel/SetClockSelectId"}"#.utf8))
+@Test func imageAnnouncementEnvelope() {
+    let command = Packets.image(Data([0x11, 0, 0]))[0]
+    #expect(command == [0x8b, 0, 14, 0, 0, 0])
     let frame = Packets.envelope(command, number: 1)
-    #expect(Array(frame.prefix(11)) == [0xfe,0xef,0xaa,0x55,60,0,1,1,0,0,0])
+    #expect(Array(frame.prefix(11)) == [0xfe,0xef,0xaa,0x55,13,0,1,1,0,0,0])
     let sum = frame.dropFirst(4).dropLast(2).reduce(0) { $0 + Int($1) }
     #expect(Array(frame.suffix(2)) == [UInt8(sum & 255), UInt8(sum >> 8)])
 }
 
-@Test @MainActor func previewClockAdvancesWithoutChangingDeviceImage() throws {
+@Test @MainActor func previewClockAdvancesEveryMinute() throws {
     let dashboard = Dashboard()
-    func pixels(_ date: Date? = nil) throws -> Data {
+    func pixels(_ date: Date) throws -> Data {
         let image = dashboard.render(previewTime: date)
         return try #require(image.representation(using: .png, properties: [:]))
     }
-    let device = try pixels()
     let current = try pixels(now)
     let sameMinute = try pixels(now.addingTimeInterval(30))
     let nextMinute = try pixels(now.addingTimeInterval(60))
-    #expect(device != current)
     #expect(current == sameMinute)
     #expect(current != nextMinute)
-    let after = try pixels()
-    #expect(after == device)
 }
 
 @Test @MainActor func previewDateChangesInTopRight() throws {
@@ -219,9 +215,9 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
 
 @Test @MainActor func dashboardTransfer() throws {
     let panel = Dashboard(providers: read([row("codex",week), row("claude",week)]))
-    let bitmap = panel.render()
+    let bitmap = panel.render(previewTime: now)
     #expect(bitmap.pixelsWide == 160 && bitmap.pixelsHigh == 128)
-    let image = try #require(panel.lossless())
+    let image = try #require(panel.lossless(clock: now))
     let packets = Packets.image(image)
     let content = packets.dropFirst().flatMap { $0.dropFirst(8) }
     #expect(Array(content.prefix(7)) == [0x23,1,0,150,8,10,0])

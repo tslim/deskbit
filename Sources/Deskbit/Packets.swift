@@ -11,10 +11,6 @@ enum Packets {
         return Data([0xfe, 0xef, 0xaa, 0x55] + body + little(sum, bytes: 2))
     }
 
-    static func clock(_ id: Int) -> [UInt8] {
-        [1] + Array("{\"ClockId\":\(id),\"Command\":\"Channel/SetClockSelectId\"}".utf8)
-    }
-
     static func image(_ primary: Data, alternate: Data? = nil, delay frameDelay: UInt16 = 500) -> [[UInt8]] {
         let frames = [primary, alternate].compactMap { $0 }
         let delay: UInt16 = alternate == nil ? 150 : frameDelay

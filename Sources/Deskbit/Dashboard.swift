@@ -11,7 +11,7 @@ struct Dashboard {
     }
 
     @MainActor
-    func lossless(clock: Date? = nil, alternate: Bool = false) -> Data? {
+    func lossless(clock: Date, alternate: Bool = false) -> Data? {
         Lossless.rgb(render(previewTime: clock, alternate: alternate)).flatMap(Lossless.compress)
     }
 
@@ -23,7 +23,7 @@ struct Dashboard {
     }
 
     @MainActor
-    func render(previewTime: Date? = nil, alternate: Bool = false) -> NSBitmapImageRep {
+    func render(previewTime: Date = Date(), alternate: Bool = false) -> NSBitmapImageRep {
         let canvas = Self.canvas()!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: canvas)
@@ -54,55 +54,54 @@ struct Dashboard {
 
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
         rect(0, 0, 160, 128, ground)
-        let sky = Kinabalu.at(previewTime ?? Date())
+        let sky = Kinabalu.at(previewTime)
         let rows = min(providers.count, 2) + (agents.isEmpty ? 0 : 1) + (meeting == nil ? 0 : 1)
-        _ = sky.draw(clock: previewTime != nil, alternate: previewTime != nil && alternate, rows: rows)
-        if let previewTime {
-            let calendar = Calendar(identifier: .gregorian)
-            let hour = calendar.component(.hour, from: previewTime)
-            let minute = calendar.component(.minute, from: previewTime)
-            let digits = [
-                [14,17,17,17,17,17,14], [4,12,4,4,4,4,14], [14,17,1,2,4,8,31],
-                [30,1,1,14,1,1,30], [2,6,10,18,31,2,2], [31,16,16,30,1,1,30],
-                [14,16,16,30,17,17,14], [31,1,2,4,4,4,4], [14,17,17,14,17,17,14],
-                [14,17,17,15,1,1,14]
-            ]
-            let letters: [Character: [Int]] = [
-                "A": [14,17,17,31,17,17,17], "B": [30,17,17,30,17,17,30],
-                "C": [14,17,16,16,16,17,14], "D": [30,17,17,17,17,17,30],
-                "E": [31,16,16,30,16,16,31], "F": [31,16,16,30,16,16,16],
-                "G": [14,17,16,23,17,17,14], "J": [7,2,2,2,2,18,12],
-                "L": [16,16,16,16,16,16,31], "M": [17,27,21,21,17,17,17],
-                "N": [17,25,21,19,17,17,17], "O": [14,17,17,17,17,17,14],
-                "P": [30,17,17,30,16,16,16], "R": [30,17,17,30,20,18,17],
-                "S": [15,16,16,14,1,1,30], "T": [31,4,4,4,4,4,4],
-                "U": [17,17,17,17,17,17,14], "V": [17,17,17,17,17,10,4],
-                "Y": [17,17,10,4,4,4,4]
-            ]
-            func glyph(_ rows: [Int], x: Int, y: Int, scale: Int) {
-                for (dx, dy, ink) in [(1, max(1, scale - 1), 0x241c39), (0, 0, cream)] {
-                    for (row, mask) in rows.enumerated() {
-                        for col in 0..<5 where mask & (16 >> col) != 0 {
-                            rect(x + col*scale + dx, y + row*scale + dy, scale, scale, ink)
-                        }
+        _ = sky.draw(clock: true, alternate: alternate, rows: rows)
+
+        let calendar = Calendar(identifier: .gregorian)
+        let hour = calendar.component(.hour, from: previewTime)
+        let minute = calendar.component(.minute, from: previewTime)
+        let digits = [
+            [14,17,17,17,17,17,14], [4,12,4,4,4,4,14], [14,17,1,2,4,8,31],
+            [30,1,1,14,1,1,30], [2,6,10,18,31,2,2], [31,16,16,30,1,1,30],
+            [14,16,16,30,17,17,14], [31,1,2,4,4,4,4], [14,17,17,14,17,17,14],
+            [14,17,17,15,1,1,14]
+        ]
+        let letters: [Character: [Int]] = [
+            "A": [14,17,17,31,17,17,17], "B": [30,17,17,30,17,17,30],
+            "C": [14,17,16,16,16,17,14], "D": [30,17,17,17,17,17,30],
+            "E": [31,16,16,30,16,16,31], "F": [31,16,16,30,16,16,16],
+            "G": [14,17,16,23,17,17,14], "J": [7,2,2,2,2,18,12],
+            "L": [16,16,16,16,16,16,31], "M": [17,27,21,21,17,17,17],
+            "N": [17,25,21,19,17,17,17], "O": [14,17,17,17,17,17,14],
+            "P": [30,17,17,30,16,16,16], "R": [30,17,17,30,20,18,17],
+            "S": [15,16,16,14,1,1,30], "T": [31,4,4,4,4,4,4],
+            "U": [17,17,17,17,17,17,14], "V": [17,17,17,17,17,10,4],
+            "Y": [17,17,10,4,4,4,4]
+        ]
+        func glyph(_ rows: [Int], x: Int, y: Int, scale: Int) {
+            for (dx, dy, ink) in [(1, max(1, scale - 1), 0x241c39), (0, 0, cream)] {
+                for (row, mask) in rows.enumerated() {
+                    for col in 0..<5 where mask & (16 >> col) != 0 {
+                        rect(x + col*scale + dx, y + row*scale + dy, scale, scale, ink)
                     }
                 }
             }
-            let numerals = [hour / 10, hour % 10, minute / 10, minute % 10]
-            for (x, digit) in zip([6, 24, 48, 66], numerals) {
-                glyph(digits[digit], x: x, y: 6, scale: 3)
-            }
-            if !alternate { glyph([0,0,16,0,0,16,0], x: 42, y: 6, scale: 3) }
-
-            let day = calendar.component(.day, from: previewTime)
-            let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-            let month = months[calendar.component(.month, from: previewTime) - 1]
-            for (i, letter) in month.enumerated() {
-                if let rows = letters[letter] { glyph(rows, x: 122 + 6*i, y: 6, scale: 1) }
-            }
-            glyph(digits[day / 10], x: 143, y: 6, scale: 1)
-            glyph(digits[day % 10], x: 149, y: 6, scale: 1)
         }
+        let numerals = [hour / 10, hour % 10, minute / 10, minute % 10]
+        for (x, digit) in zip([6, 24, 48, 66], numerals) {
+            glyph(digits[digit], x: x, y: 6, scale: 3)
+        }
+        if !alternate { glyph([0,0,16,0,0,16,0], x: 42, y: 6, scale: 3) }
+
+        let day = calendar.component(.day, from: previewTime)
+        let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+        let month = months[calendar.component(.month, from: previewTime) - 1]
+        for (i, letter) in month.enumerated() {
+            if let rows = letters[letter] { glyph(rows, x: 122 + 6*i, y: 6, scale: 1) }
+        }
+        glyph(digits[day / 10], x: 143, y: 6, scale: 1)
+        glyph(digits[day % 10], x: 149, y: 6, scale: 1)
 
         var y = 117
         if let meeting {

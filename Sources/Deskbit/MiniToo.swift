@@ -26,46 +26,22 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     private var pendingScene: LiveDashboard.Frame?
     private var sleepDeadline: Task<Void, Never>?
     private var allowSleep: (() -> Void)?
-    enum Request {
-        case find
-        case live
-        case clock(Int)
-        case dashboard(Data, returnTo: Int? = nil)
 
-        var packets: [[UInt8]] {
-            switch self {
-            case .find, .live: return []
-            case .clock(let id): return [Packets.clock(id)]
-            case .dashboard(let image, _): return Packets.image(image)
-            }
-        }
-
-        var returnClock: Int? {
-            if case .dashboard(_, let id) = self { return id }
-            return nil
-        }
-    }
+    enum Request { case find, live }
 
     @Published private var live: LiveDashboard?
     var isLive: Bool { live != nil }
-    private var request = Request.find
-    @Published private(set) var testedClock: Int?
 
     func resumeLiveIfNeeded() {
         guard !sleeping, !busy, !isLive, let session = LiveDashboard.resume(from: .standard) else { return }
         live = session
-        begin(.live)
+        begin()
     }
 
     func start(_ request: Request) {
         guard !sleeping, !busy, !isLive else { return }
-        if let id = request.returnClock, testedClock != id { return }
-        if case .clock(let id) = request {
-            guard id > 0 else { return }
-            testedClock = nil
-        }
         if case .live = request { live = LiveDashboard() }
-        begin(request)
+        begin()
     }
 
     func stopLive() {
@@ -78,7 +54,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     func updateLive(_ dashboard: Dashboard, at now: Date, animated: Bool = false) {
         guard let live, !busy, !sleeping else { return }
         if radio == nil {
-            if live.canRetry(at: now) { begin(.live) }
+            if live.canRetry(at: now) { begin() }
             return
         }
         guard peripheral?.state == .connected, writer != nil else {
@@ -91,6 +67,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
 
     private func upload(_ frame: LiveDashboard.Frame) {
         busy = true
+        status = sleeping ? "Sending landscape…" : "Sending dashboard…"
         frameStarted = ProcessInfo.processInfo.systemUptime
         packets = Packets.image(frame.primary, alternate: frame.alternate,
                                 delay: sleeping ? 1000 : 500)[...]
@@ -123,12 +100,10 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         guard sleeping else { return }
         if allowSleep != nil { finish("Cancelled sleep transfer.") }
         sleeping = false
-        if isLive { begin(.live) }
+        if isLive { begin() }
     }
 
-    private func begin(_ request: Request) {
-        self.request = request
-        packets = request.packets[...]
+    private func begin() {
         busy = true
         status = "Checking Bluetooth…"
         radio = CBCentralManager(delegate: self, queue: .main)
@@ -160,7 +135,6 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         peripheral = nil
         writer = nil
         devices.removeAll()
-        request = .find
         packets.removeAll()
         transfer = PacketWindow()
         if let live, live.target != nil {
@@ -268,7 +242,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             finish("Display channels unavailable.")
             return
         }
-        if case .find = request {
+        if !isLive {
             finish("Found MiniToo display. No changes made.")
             return
         }
@@ -278,15 +252,11 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     func peripheral(_ device: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         guard device === peripheral else { return }
         guard error == nil, characteristic.isNotifying else { finish("No response channel."); return }
-        if let live {
-            guard live.remember(device.identifier, in: .standard) else {
-                finish("Different MiniToo detected.")
-                return
-            }
-            liveReady("Connected. Preparing live dashboard…")
-        } else {
-            send()
+        guard let live, live.remember(device.identifier, in: .standard) else {
+            finish("Different MiniToo detected.")
+            return
         }
+        liveReady("Connected. Preparing live dashboard…")
     }
 
     private func liveReady(_ message: String) {
@@ -301,10 +271,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
 
     private func send() {
         guard !transfer.awaitingReply, !packets.isEmpty else { return }
-        transfer.beginBatch(&packets, limit: isLive ? liveBatchLimit : 1)
-        if case .clock = request { status = "Requesting native clock…" }
-        else if allowSleep != nil && pendingScene == nil { status = "Sending landscape…" }
-        else if status != "Sending dashboard…" { status = "Sending dashboard…" }
+        transfer.beginBatch(&packets, limit: liveBatchLimit)
         schedule(4) { [weak self] in
             guard let self else { return }
             if self.transfer.batchSize > 1 {
@@ -343,20 +310,6 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             Self.log.info("MiniToo acknowledged live dashboard in \(duration, privacy: .public) seconds")
             let time = Date().formatted(date: .omitted, time: .standard)
             liveReady("Live · \(time) · " + String(format: "%.1f s to send", duration))
-        } else if let clock = request.returnClock {
-            request = .clock(clock)
-            status = "Clock request in 10 seconds…"
-            schedule(10) { [weak self] in
-                self?.packets = [Packets.clock(clock)]
-                self?.send()
-            }
-        } else {
-            if case .clock(let id) = request {
-                testedClock = id
-                finish("Request received. Check the native clock.")
-            } else {
-                finish("Snapshot sent.")
-            }
         }
     }
 }
