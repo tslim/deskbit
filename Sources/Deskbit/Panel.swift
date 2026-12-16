@@ -66,7 +66,7 @@ struct Panel: View {
                         Label(event.titles[index], systemImage: "calendar")
                             .lineLimit(1).help(event.titles[index])
                     }
-                    Text(event.start.formatted(date: .abbreviated, time: .shortened))
+                    Text("\(event.start.formatted(date: .abbreviated, time: .omitted)) · \(event.startTime)")
                 } else {
                     Text(monitor.calendarStatus).foregroundStyle(.secondary)
                 }

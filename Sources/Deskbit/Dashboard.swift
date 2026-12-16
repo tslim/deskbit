@@ -106,7 +106,7 @@ struct Dashboard {
 
         var y = 117
         if let meeting {
-            let time = meeting.start.formatted(date: .omitted, time: .shortened)
+            let time = meeting.startTime
             let font = NSFont.systemFont(ofSize: 12, weight: .bold)
             let timeWidth = ceil((time as NSString).size(withAttributes: [.font: font]).width)
             let style = NSMutableParagraphStyle()

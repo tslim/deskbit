@@ -25,6 +25,11 @@ struct MeetingSlot: Equatable {
         }
     }
 
+    var startTime: String {
+        let calendar = Calendar(identifier: .gregorian)
+        return String(format: "%02d:%02d", calendar.component(.hour, from: start), calendar.component(.minute, from: start))
+    }
+
     var label: String { titles.count == 1 ? titles[0] : "\(titles.count) events" }
 }
 

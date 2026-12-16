@@ -144,6 +144,16 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
     #expect(try crop(todayImage, day) != crop(nextImage, day))
 }
 
+@Test func meetingTimesUseTheLocal24HourClock() throws {
+    let calendar = Calendar(identifier: .gregorian)
+    for (hour, minute, expected) in [(0, 0, "00:00"), (9, 5, "09:05"), (12, 0, "12:00"), (18, 30, "18:30")] {
+        let parts = DateComponents(year: 2026, month: 12, day: 16, hour: hour, minute: minute)
+        let start = try #require(calendar.date(from: parts))
+        let slot = try #require(MeetingSlot([Meeting(start: start, title: "Sync")], after: start.addingTimeInterval(-1)))
+        #expect(slot.startTime == expected)
+    }
+}
+
 @Test func onlyMeetingsAtTheNextStartTimeAreCounted() throws {
     let first = now.addingTimeInterval(300)
     let events = [
