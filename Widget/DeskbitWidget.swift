@@ -20,7 +20,7 @@ struct DeskbitTimeline: TimelineProvider {
     }
 
     private func load(_ context: Context) -> WidgetSnapshot? {
-        guard context.family == .systemMedium, let file = WidgetSnapshot.file else { return nil }
+        guard context.family != .systemSmall, let file = WidgetSnapshot.file else { return nil }
         return WidgetSnapshot.read(from: file)
     }
 
@@ -60,7 +60,7 @@ struct DeskbitWidget: Widget {
         }
         .configurationDisplayName("Deskbit")
         .description("Mount Kinabalu, weekly AI usage, coding sessions and your next meeting.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }

@@ -2,6 +2,8 @@ import SwiftUI
 import WidgetKit
 
 struct DeskbitView: View {
+    @Environment(\.widgetFamily) private var family
+    private var large: Bool { family == .systemLarge }
     let date: Date
     let content: WidgetSnapshot.Content
 
@@ -10,18 +12,37 @@ struct DeskbitView: View {
     private let peach = Color(red: 1, green: 0.75, blue: 0.51)
 
     var body: some View {
+        Group {
+            if large {
+                VStack(spacing: 0) {
+                    landscape(wide: true)
+                    if !content.isEmpty {
+                        rows.fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 10).padding(.bottom, 20)
+                    }
+                }
+                .background(Self.navy)
+            } else if family == .systemMedium && content.isEmpty {
+                landscape(wide: true)
+            } else {
+                compactLayout
+            }
+        }
+        .foregroundStyle(cream)
+        .monospacedDigit()
+    }
+
+    private var compactLayout: some View {
         GeometryReader { size in
-            let dashboard = !content.isEmpty
             HStack(spacing: 0) {
-                landscape.frame(width: dashboard ? size.size.width * 0.43 : size.size.width)
-                if dashboard {
+                landscape(wide: false)
+                    .frame(width: content.isEmpty ? size.size.width : size.size.width * 0.43)
+                if !content.isEmpty {
                     rows.frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Self.navy)
                 }
             }
         }
-        .foregroundStyle(cream)
-        .monospacedDigit()
     }
 
     private func art(_ name: String) -> Image {
@@ -30,30 +51,53 @@ struct DeskbitView: View {
         return Image(nsImage: image).interpolation(.none).resizable()
     }
 
-    private var landscape: some View {
-        ZStack(alignment: .leading) {
-            Color.clear.overlay {
-                art(Kinabalu.at(date).rawValue).scaledToFill()
-            }.clipped()
-            LinearGradient(colors: [Self.navy.opacity(0.54), .clear, .clear, Self.navy.opacity(0.82)],
-                           startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 0) {
-                if #available(macOS 15, *) {
-                    Text(.currentDate, format: Date.VerbatimFormatStyle(
-                        format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-                        timeZone: .autoupdatingCurrent, calendar: .autoupdatingCurrent))
-                } else {
-                    Text(time(date))
-                }
-                Spacer()
-                Text(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()).uppercased())
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-            }
-            .lineLimit(1).minimumScaleFactor(0.65)
-            .font(.system(size: 35, weight: .heavy, design: .monospaced))
-            .shadow(color: Self.navy, radius: 0, x: 1, y: 2)
-            .padding(13)
+    @ViewBuilder private var clock: some View {
+        if #available(macOS 15, *) {
+            Text(.currentDate, format: Date.VerbatimFormatStyle(
+                format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                timeZone: .autoupdatingCurrent, calendar: .autoupdatingCurrent))
+        } else {
+            Text(time(date))
         }
+    }
+
+    private var dateLabel: Text {
+        let style = Date.FormatStyle().month(.abbreviated).day(.twoDigits)
+            .locale(Locale(identifier: "en_US_POSIX"))
+        return Text(verbatim: date.formatted(style).uppercased())
+    }
+
+    private func landscape(wide: Bool) -> some View {
+        let prefix = wide ? "Wide-" : "Compact-"
+        return Color.clear
+            .overlay(alignment: .top) {
+                art(prefix + Kinabalu.at(date).rawValue).scaledToFill()
+            }
+            .clipped()
+            .overlay {
+                LinearGradient(stops: [
+                    .init(color: Self.navy.opacity(0.28), location: 0),
+                    .init(color: .clear, location: 0.45),
+                    .init(color: .clear, location: 0.79),
+                    .init(color: large && !content.isEmpty ? Self.navy : .clear, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .overlay {
+                GeometryReader { geometry in
+                    let size = wide ? min(60, floor(geometry.size.width / 28) * 5) : 30
+                    let dateSize: CGFloat = wide ? 20 : 12.5
+                    HStack(alignment: .top, spacing: 4) {
+                        clock.font(.custom("DeskbitPixel", fixedSize: size))
+                        Spacer(minLength: 0)
+                        dateLabel.font(.custom("DeskbitPixel", fixedSize: dateSize))
+                            .padding(.top, (size - dateSize) / 10)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .shadow(color: Self.navy, radius: 0, x: 1, y: 2)
+                    .padding(.horizontal, wide ? 16 : 11)
+                    .padding(.top, 10)
+                }
+            }
     }
 
     private func time(_ date: Date) -> String {
@@ -61,17 +105,27 @@ struct DeskbitView: View {
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
+    private var iconSize: CGFloat { large ? 30 : 16 }
+    private var rowSpacing: CGFloat { large ? 12 : 10 }
+
     private var rows: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if content.working + content.waiting + content.failed > 0 {
-                HStack(spacing: 9) {
-                    sessions(content.working, "running", "working")
-                    sessions(content.waiting, "waiting", "waiting")
-                    sessions(content.failed, "failed", "failed")
+        VStack(alignment: .leading, spacing: rowSpacing) {
+            let phases = [content.working, content.waiting, content.failed].filter { $0 > 0 }.count
+            if phases > 0 {
+                HStack(spacing: large && phases < 3 ? 16 : 8) {
+                    sessions(content.working, "running", "working", phases)
+                    sessions(content.waiting, "waiting", "waiting", phases)
+                    sessions(content.failed, "failed", "failed", phases)
                 }
+                .font(.system(size: large ? (phases == 3 ? 14 : 20) : 12, weight: .bold))
+                .minimumScaleFactor(0.75)
             }
-            ForEach(content.providers, id: \.id) { provider in
-                quota(provider)
+            if !content.providers.isEmpty {
+                Grid(alignment: .trailing, horizontalSpacing: large ? 10 : 5, verticalSpacing: rowSpacing) {
+                    ForEach(content.providers, id: \.id) { provider in
+                        quota(provider)
+                    }
+                }
             }
             if let meeting = content.meeting {
                 HStack(spacing: 5) {
@@ -82,16 +136,17 @@ struct DeskbitView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .font(.system(size: 12, weight: .semibold))
+        .font(.system(size: large ? 22 : 12, weight: .bold))
         .lineLimit(1)
-        .padding(.horizontal, 13)
+        .padding(.horizontal, large ? 17 : 12)
     }
 
-    @ViewBuilder private func sessions(_ count: Int, _ icon: String, _ label: String) -> some View {
+    @ViewBuilder private func sessions(_ count: Int, _ icon: String, _ label: String, _ phases: Int) -> some View {
         if count > 0 {
-            HStack(spacing: 4) {
-                art("agent-" + icon).frame(width: 15, height: 15)
-                if [content.working, content.waiting, content.failed].filter({ $0 > 0 }).count == 1 {
+            let size = phases == 3 ? min(iconSize, 22) : iconSize
+            HStack(spacing: large && phases < 3 ? 8 : 4) {
+                art("agent-" + icon).frame(width: size, height: size)
+                if large || phases < 3 {
                     Text("\(count) \(label)")
                 } else {
                     Text("\(count)")
@@ -105,27 +160,26 @@ struct DeskbitView: View {
     private func quota(_ provider: Provider) -> some View {
         let codex = provider.id == "codex"
         let tint = codex ? Color(red: 0.5, green: 0.79, blue: 1) : Color(red: 1, green: 0.61, blue: 0.42)
-        return VStack(spacing: 4) {
-            HStack(spacing: 5) {
-                art(provider.id).frame(width: 15, height: 15)
-                Text(codex ? "Codex" : "Claude")
-                Spacer(minLength: 0)
-                if let countdown = provider.resetCountdown(at: date) {
-                    Text(countdown).font(.system(size: 11)).foregroundStyle(cream.opacity(0.85))
-                }
-                Text("\(provider.percent)%").foregroundStyle(tint)
-            }.minimumScaleFactor(0.8)
+        return GridRow {
+            art(provider.id).frame(width: iconSize, height: iconSize)
+                .accessibilityLabel(codex ? "Codex" : "Claude")
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Color.white.opacity(0.17)
                     tint.frame(width: geometry.size.width * CGFloat(provider.percent) / 100)
                 }
                 .mask {
-                    HStack(spacing: 2) {
+                    HStack(spacing: large ? 2 : 1) {
                         ForEach(0..<8, id: \.self) { _ in Rectangle() }
                     }
                 }
-            }.frame(height: 6).accessibilityHidden(true)
+            }.frame(height: large ? 14 : 7).accessibilityHidden(true)
+            Text("\(provider.percent)%").foregroundStyle(tint).fixedSize()
+            if let countdown = provider.resetCountdown(at: date) {
+                Text(countdown).font(.system(size: large ? 20 : 11, weight: .bold))
+                    .fixedSize()
+                    .accessibilityLabel("Resets in \(countdown)")
+            }
         }
     }
 }

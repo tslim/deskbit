@@ -81,13 +81,21 @@ To check the connection without changing the screen, use **Find MiniToo** while 
 
 ## Add a desktop widget
 
-<img src="docs/previews/widget-small.png" width="164" alt="Small Kinabalu clock and date"> <img src="docs/previews/widget-medium.png" width="344" alt="Medium dashboard with sample agent counts, weekly quotas and a meeting">
+| Small | Medium | Large |
+| :---: | :---: | :---: |
+| <img src="docs/previews/widget-small.png" width="164" alt="Kinabalu clock and date"> | <img src="docs/previews/widget-medium.png" width="344" alt="Clock beside sample agent counts, weekly quotas and a meeting"> | <img src="docs/previews/widget-large.png" width="344" alt="Kinabalu panorama above labeled sessions, weekly usage bars, reset countdowns and the next meeting"> |
 
 1. Open the installed copy of Deskbit.
 2. Right-click the desktop and choose **Edit Widgets**. To use Notification Center instead, click the date in the menu bar, then **Edit Widgets**.
 3. Search for **Deskbit**. Drag a widget into place and click **Done**.
 
-**Small** shows the local time and date over Mount Kinabalu. **Medium** adds weekly usage, reset countdowns, agent counts, and the next meeting. Use **Settings → Display → Dashboard** to show those rows. **Clock and date** hides them. **Live updates** controls the MiniToo only.
+All three sizes use the MiniToo dashboard’s pixel clock and date. The 24-hour time and the date use your Mac’s time zone.
+
+- **Small** shows the clock and date over Mount Kinabalu.
+- **Medium** puts weekly usage, reset countdowns, agent counts, and the next meeting beside the clock.
+- **Large** shows a full-width panorama above labeled agent counts, longer usage bars, and the next meeting. The landscape expands as rows disappear. Deskbit crops the artwork to fit without stretching it.
+
+Choose **Dashboard** in **Settings → Display → Display mode** to show data on the medium and large widgets. **Clock and date** hides the rows on both. **Live updates** controls the MiniToo only.
 
 Keep Deskbit running for fresh data. macOS schedules widget updates, so the widget can lag behind the menu bar. After 15 minutes without a new snapshot, the widget requests a clock-only view. The scenery follows daylight in Kota Kinabalu, but the widget does not loop the MiniToo animations.
 
@@ -168,7 +176,7 @@ Deskbit stores the display identifier and calendar settings on your Mac. It uses
 
 Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
 
-Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes usage, session counts, and the next meeting’s display title and start time. It does not include account details, project names, or agent messages. The medium widget can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
+Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes usage, session counts, and the next meeting’s display title and start time. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
 
 Anyone who can see the MiniToo can read the current image. Disconnecting the speaker or quitting Deskbit does not erase it.
 

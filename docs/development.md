@@ -25,7 +25,9 @@ After you install and open Deskbit, check the registration:
 pluginkit -mAvvv -i com.tslim.deskbit.widget
 ```
 
-Check that the path points to the installed app. In **Edit Widgets**, add both sizes. Verify that the small clock stays visible when you switch the medium widget between **Dashboard** and **Clock and date**. Allow time for macOS to refresh the widgets.
+Check that the path points to the installed app. In **Edit Widgets**, add all three sizes. Switch between **Dashboard** and **Clock and date**. The small clock stays visible. The medium and large widgets hide their data rows in **Clock and date**. Allow time for macOS to refresh the widgets.
+
+All three sizes use [Deskbit Pixel](../Widget/Fonts/DeskbitPixel.ttf), a font made from the dashboard’s 5 × 7 glyphs. Check that the date and clock align at the top. The large widget uses [wider scenes](../Widget/Art/Wide-Kinabalu-day.png) with the same pixel scale on both axes. Check the daytime scene with and without data rows. The sun must stay round as the landscape expands.
 
 The menu bar app publishes a snapshot when the display data changes. It renews unchanged data every ten minutes. The extension has a read-only sandbox exception for that file, not the agent directory. It runs no external commands. On macOS 15 and later, the system advances the clock. On macOS 14, the clock uses one-minute timeline entries.
 

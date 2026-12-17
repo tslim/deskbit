@@ -7,5 +7,7 @@ swiftc -O -parse-as-library -application-extension -target "$(uname -m)-apple-ma
     Sources/Deskbit/{WidgetSnapshot,Readings,Kinabalu}.swift Widget/*.swift \
     -Xlinker -e -Xlinker _NSExtensionMain -o "$widget/Contents/MacOS/DeskbitWidget"
 cp Widget/Info.plist "$widget/Contents/Info.plist"
-cp Sources/Deskbit/Art/{Kinabalu,Kinabalu-day,Kinabalu-sunrise,Kinabalu-night,agent-running,agent-waiting,agent-failed,codex,claude}.png "$resources/"
+cp Widget/Art/*.png "$resources/"
+ditto Widget/Fonts "$widget/Contents/Resources/Fonts"
+cp Sources/Deskbit/Art/{agent-running,agent-waiting,agent-failed,codex,claude}.png "$resources/"
 codesign --force --sign - --entitlements Widget/DeskbitWidget.entitlements "$widget"
