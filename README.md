@@ -88,6 +88,14 @@ To check the connection without changing the screen, use **Find MiniToo** while 
 
 The menu bar icon shows `D` when idle and `>_` with the session count while agents work. If any sessions are waiting or failed, `!` and the number of those sessions take priority.
 
+### Battery and connection status
+
+The battery icon at the top right of the Mac preview shows the MiniToo’s charge. It is green above 50%, orange from 20% to 50%, and red below 20%. A lightning bolt means the speaker is charging. Deskbit hides the icon if macOS reports no MiniToo battery or more than one.
+
+**Check the status below the preview to confirm a display update.** The battery can still appear over the audio connection when the display is offline. A green checkmark next to **Last sent** means the MiniToo acknowledged the update. The stopwatch shows the transfer time, not the time it took to draw the image.
+
+Hover over **Refresh data** to see the last data check time. Click it to check usage, Calendar, and the battery again.
+
 ## Settings
 
 Click the gear to open Settings. Use the back arrow to return to the preview.
@@ -137,7 +145,7 @@ Local agent reports ──┘
 | Landscape | At dawn, daylight, sunset and night in Kota Kinabalu |
 | Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
 
-Click **Refresh data** to check usage and Calendar immediately. Deskbit skips duplicate images. The stopwatch shows how long the MiniToo took to acknowledge the transfer, not how long it took to draw the image.
+Deskbit skips duplicate images. A change to the battery level only updates the Mac preview header. It does not trigger a Bluetooth transfer.
 
 ## Privacy
 
@@ -152,7 +160,8 @@ Anyone who can see the MiniToo can read the current image. Disconnecting the spe
 | Problem | What to check |
 | --- | --- |
 | MiniToo not found | Close the phone app. Check **System Settings → Privacy & Security → Bluetooth → Deskbit**. Allow up to 20 seconds for discovery. |
-| Music works but the clock has stopped | Audio and display use separate connections. Check **Live updates** and the status under the preview. Deskbit retries the saved display after 15 seconds. |
+| Music works or the battery appears, but the display does not update | Close the Divoom phone app. Leave **Live updates** on. Deskbit retries the saved display 15 seconds after a failed attempt. Look for **Last sent** below the preview. |
+| Bluetooth permission prompt after an update | A local rebuild can change the app’s signature. Click **Allow** or enable Deskbit in **System Settings → Privacy & Security → Bluetooth**. |
 | You want to switch displays | Turn **Live updates** off. Keep only the new MiniToo in range, then turn it on again. |
 | Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. |
 | Meetings are missing | Check the account’s Calendar permission in `gog`, the calendar ID, and the next event’s start time. |

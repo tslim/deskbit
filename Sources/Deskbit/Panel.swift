@@ -22,6 +22,7 @@ struct Panel: View {
         @Published var piStatus = PiExtension.global.status
         @Published var piError = ""
         @Published var failure = ""
+        @Published var battery: MiniTooBattery?
     }
 
     var body: some View {
@@ -62,13 +63,16 @@ struct Panel: View {
             Text(panel.settings ? "Settings" : "Deskbit").font(.headline)
             Spacer()
             if !panel.settings {
+                if let battery = panel.battery { batteryIndicator(battery) }
                 if monitor.refreshing { ProgressView().controlSize(.small) }
-                else if let updated = monitor.updated {
-                    Text("Updated \(updated, style: .time)").foregroundStyle(.secondary)
-                }
                 Button("Refresh data", systemImage: "arrow.clockwise") { monitor.refresh() }
                     .disabled(monitor.refreshing)
-                    .help("Refresh data")
+                    .help(monitor.updated.map { Text("Refresh data · Last checked \($0, style: .time)") } ?? Text("Refresh data"))
+                    .task(id: monitor.updated) {
+                        let reading = await MiniTooBattery.read()
+                        if !Task.isCancelled { panel.battery = reading }
+                    }
+                    .onDisappear { panel.battery = nil }
             }
             Button(panel.settings ? "Back" : "Settings", systemImage: panel.settings ? "chevron.left" : "gearshape") {
                 if !panel.settings {
@@ -85,12 +89,27 @@ struct Panel: View {
         .buttonStyle(.borderless)
     }
 
+    private func batteryIndicator(_ battery: MiniTooBattery) -> some View {
+        let percent = battery.percent
+        let color: Color = percent < 20 ? .red : (percent <= 50 ? .orange : .green)
+        let level = ((percent + 12) / 25) * 25
+        let symbol = battery.charging ? "battery.100percent.bolt" : "battery.\(level)percent"
+        let label = "MiniToo battery: \(percent)%" + (battery.charging ? " · Charging" : "")
+        return HStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(color)
+            Text("\(percent)%").monospacedDigit()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
     private var dashboard: some View {
         let preview = monitor.liveDashboard
         let interval = monitor.animated ? 0.5 : 60.0
         let failures = monitor.dashboard.agents.filter { $0.phase == .failed }
         return ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: interval)) { context in
                     let alternate = monitor.animated && context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) >= 0.5
                     let bitmap = preview.render(previewTime: context.date, alternate: alternate)
@@ -123,7 +142,7 @@ struct Panel: View {
                             .disabled(link.busy)
                             .help("Check the display connection without changing the screen.")
                     }
-                }.frame(minHeight: 24)
+                }.frame(minHeight: 30)
             }
         }.scrollBounceBehavior(.basedOnSize)
     }
