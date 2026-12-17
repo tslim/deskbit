@@ -24,13 +24,14 @@ struct RefreshSchedule {
 @MainActor
 final class Monitor: ObservableObject {
     let link = MiniToo()
+    private let widget = WidgetPublisher()
     @Published private(set) var dashboard = Dashboard()
     var liveDashboard: Dashboard { clockOnly ? Dashboard() : dashboard }
 
     @Published var clockOnly = UserDefaults.standard.bool(forKey: "clockOnly") {
         didSet {
             UserDefaults.standard.set(clockOnly, forKey: "clockOnly")
-            link.updateLive(liveDashboard, at: Date(), animated: animated)
+            updateDisplays(at: Date())
         }
     }
     @Published var animated = UserDefaults.standard.object(forKey: "animateDashboard") as? Bool ?? true {
@@ -87,15 +88,22 @@ final class Monitor: ObservableObject {
         }
         let next = MeetingSlot(meetings, after: now)
         if dashboard.meeting != next { dashboard.meeting = next }
-        link.updateLive(liveDashboard, at: now, animated: animated)
+        updateDisplays(at: now)
         if let scope = schedule.next(at: now) { refresh(scope) }
+    }
+
+    private func updateDisplays(at now: Date) {
+        let view = liveDashboard
+        link.updateLive(view, at: now, animated: animated)
+        let content = WidgetSnapshot.Content(dashboard: view, at: now)
+        Task { await widget.publish(content, at: now) }
     }
 
     func saveCalendar(_ calendar: CalendarSettings) {
         calendar.save()
         meetings = []
         dashboard.meeting = nil
-        link.updateLive(liveDashboard, at: Date(), animated: animated)
+        updateDisplays(at: Date())
         calendarIssue = nil
         refresh()
     }

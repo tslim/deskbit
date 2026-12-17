@@ -1,6 +1,6 @@
 import Foundation
 
-struct Provider: Equatable {
+struct Provider: Codable, Equatable, Sendable {
     let id: String
     let percent: Int
     let reset: Date?

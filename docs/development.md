@@ -15,6 +15,20 @@ Use Node.js 24 or later for the Pi tests. The Swift test script loads the testin
 
 To test a build without installing it, quit the installed copy first. Then run `open .build/Deskbit.app`. Both copies use the same preferences. If live updates are on, the test build can reconnect to your saved MiniToo. Use the installed copy for **Launch at Login** because a clean build can remove `.build`.
 
+## Verify the widget
+
+The [widget build script](../scripts/build-widget.sh) compiles the WidgetKit extension with the macOS SDK, copies its artwork, and signs it before the app. The extension must start through `_NSExtensionMain`. A binary that starts directly in Swift can register with PlugInKit but fail when WidgetKit requests its gallery entries.
+
+After you install and open Deskbit, check the registration:
+
+```sh
+pluginkit -mAvvv -i com.tslim.deskbit.widget
+```
+
+Check that the path points to the installed app. In **Edit Widgets**, add both sizes. Verify that the small clock stays visible when you switch the medium widget between **Dashboard** and **Clock and date**. Allow time for macOS to refresh the widgets.
+
+The menu bar app publishes a snapshot when the display data changes. It renews unchanged data every ten minutes. The extension has a read-only sandbox exception for that file, not the agent directory. It runs no external commands. On macOS 15 and later, the system advances the clock. On macOS 14, the clock uses one-minute timeline entries.
+
 ## Command-line reference
 
 Set the executable path once per shell session:
@@ -106,6 +120,7 @@ Deskbit looks for `codexbar` and `gog` in `/opt/homebrew/bin`, `/usr/local/bin`,
 | Refresh schedule and data sources | [Monitor.swift](../Sources/Deskbit/Monitor.swift), [Sources.swift](../Sources/Deskbit/Sources.swift), [Readings.swift](../Sources/Deskbit/Readings.swift) |
 | Sessions and process exits | [Agents.swift](../Sources/Deskbit/Agents.swift), [AgentWatcher.swift](../Sources/Deskbit/AgentWatcher.swift) |
 | Dashboard and landscape | [Dashboard.swift](../Sources/Deskbit/Dashboard.swift), [Kinabalu.swift](../Sources/Deskbit/Kinabalu.swift), [Ambient.swift](../Sources/Deskbit/Ambient.swift) |
+| Desktop widget | [WidgetPublisher.swift](../Sources/Deskbit/WidgetPublisher.swift), [WidgetSnapshot.swift](../Sources/Deskbit/WidgetSnapshot.swift), [DeskbitWidget.swift](../Widget/DeskbitWidget.swift), [DeskbitView.swift](../Widget/DeskbitView.swift) |
 | Sleep and wake | [SystemPower.swift](../Sources/Deskbit/SystemPower.swift) |
 | Connection and image updates | [MiniToo.swift](../Sources/Deskbit/MiniToo.swift), [LiveDashboard.swift](../Sources/Deskbit/LiveDashboard.swift) |
 | Compression and packets | [Lossless.swift](../Sources/Deskbit/Lossless.swift), [verified.h](../Sources/CLZO/verified.h), [Packets.swift](../Sources/Deskbit/Packets.swift), [PacketWindow.swift](../Sources/Deskbit/PacketWindow.swift) |

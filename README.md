@@ -10,13 +10,14 @@ See how much of your weekly AI quota you’ve used, which coding sessions need a
 | :---: | :---: | :---: |
 | ![Daytime dashboard with sample usage, agents and meeting](docs/previews/dashboard-day.gif) | ![Sunset clock and date](docs/previews/clock-sunset.gif) | ![Night landscape with village lights](docs/previews/sleep-night.gif) |
 
-[Install Deskbit](#installation) · [Connect a MiniToo](#quick-start) · [Read the dashboard](#dashboard-guide) · [Set up integrations](#integrations) · [Troubleshooting](#troubleshooting)
+[Install Deskbit](#installation) · [Connect a MiniToo](#quick-start) · [Add a widget](#add-a-desktop-widget) · [Read the dashboard](#dashboard-guide) · [Set up integrations](#integrations) · [Troubleshooting](#troubleshooting)
 
 ## Features
 
 - Track weekly Codex and Claude usage and the time until each limit resets.
 - Monitor multiple coding sessions. The menu bar shows how many need your attention.
 - See your next Google Calendar meeting and its start time in 24-hour format.
+- Add a clock or dashboard to your Mac desktop or Notification Center. No speaker is necessary.
 - Play music on the MiniToo while Deskbit updates its 160 × 128 display.
 - Preview the dashboard on your Mac or [export a PNG](docs/development.md#export-a-dashboard) without a MiniToo.
 
@@ -77,6 +78,18 @@ To start Deskbit automatically, open **Settings → General** and turn on **Laun
 You can now close the menu. Keep Deskbit running. It remembers this MiniToo and reconnects when you open Deskbit, wake your Mac, or restore Bluetooth.
 
 To check the connection without changing the screen, use **Find MiniToo** while live updates are off. To forget the display, turn off **Live updates**. Use the speaker controls or the Divoom app to restore a native clock face.
+
+## Add a desktop widget
+
+<img src="docs/previews/widget-small.png" width="164" alt="Small Kinabalu clock and date"> <img src="docs/previews/widget-medium.png" width="344" alt="Medium dashboard with sample agent counts, weekly quotas and a meeting">
+
+1. Open the installed copy of Deskbit.
+2. Right-click the desktop and choose **Edit Widgets**. To use Notification Center instead, click the date in the menu bar, then **Edit Widgets**.
+3. Search for **Deskbit**. Drag a widget into place and click **Done**.
+
+**Small** shows the local time and date over Mount Kinabalu. **Medium** adds weekly usage, reset countdowns, agent counts, and the next meeting. Use **Settings → Display → Dashboard** to show those rows. **Clock and date** hides them. **Live updates** controls the MiniToo only.
+
+Keep Deskbit running for fresh data. macOS schedules widget updates, so the widget can lag behind the menu bar. After 15 minutes without a new snapshot, the widget requests a clock-only view. The scenery follows daylight in Kota Kinabalu, but the widget does not loop the MiniToo animations.
 
 ## Dashboard guide
 
@@ -154,6 +167,8 @@ Deskbit skips duplicate images. A change to the battery level only updates the M
 Deskbit stores the display identifier and calendar settings on your Mac. It uses the accounts you authorized in CodexBar and `gog` without changing your default Google account.
 
 Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
+
+Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes usage, session counts, and the next meeting’s display title and start time. It does not include account details, project names, or agent messages. The medium widget can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
 
 Anyone who can see the MiniToo can read the current image. Disconnecting the speaker or quitting Deskbit does not erase it.
 
