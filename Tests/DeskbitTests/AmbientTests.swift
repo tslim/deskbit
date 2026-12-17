@@ -37,8 +37,8 @@ import Testing
     let now = try #require(Readings.date("2026-12-16T06:17:00+08:00"))
     let session = LiveDashboard()
     let board = Dashboard(
-        providers: [Provider(id: "codex", percent: 33, cost: 1, reset: nil),
-                    Provider(id: "claude", percent: 20, cost: nil, reset: nil)],
+        providers: [Provider(id: "codex", percent: 33, reset: now.addingTimeInterval(84 * 3600)),
+                    Provider(id: "claude", percent: 20, reset: now.addingTimeInterval(45 * 60))],
         agents: [Agent(id: "work", phase: .running, timestamp: now)],
         meeting: MeetingSlot([Meeting(start: now.addingTimeInterval(120), title: "Review")], after: now))
     let dashboard = try #require(session.frame(board, at: now, animated: true))

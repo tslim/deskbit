@@ -21,7 +21,7 @@ import Testing
 @Test @MainActor func allFourLandscapesAnimateWithoutChangingTheData() throws {
     var skies = Set<Data>()
     var rows = Set<Data>()
-    let board = Dashboard(providers: [Provider(id: "codex", percent: 35, cost: 2, reset: nil)])
+    let board = Dashboard(providers: [Provider(id: "codex", percent: 35, reset: nil)])
     for time in ["06:17", "12:11", "18:04", "22:40"] {
         let date = try #require(Readings.date("2026-12-16T" + time + ":00+08:00"))
         for alternate in [false, true] {

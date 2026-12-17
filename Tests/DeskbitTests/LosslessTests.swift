@@ -3,9 +3,9 @@ import Testing
 @testable import Deskbit
 
 @Test @MainActor func losslessFramesPreserveRGBAndAnimation() throws {
-    let board = Dashboard(providers: [Provider(id: "codex", percent: 47, cost: 12.34, reset: nil)],
-                          agents: [Agent(id: "test", phase: .running, timestamp: Date())])
     let time = Date(timeIntervalSince1970: 1800000000)
+    let board = Dashboard(providers: [Provider(id: "codex", percent: 47, reset: time.addingTimeInterval(84 * 3600))],
+                          agents: [Agent(id: "test", phase: .running, timestamp: Date())])
     let frames = try [false, true].map { alternate in
         let bitmap = board.render(previewTime: time, alternate: alternate)
         let rgb = try #require(Lossless.rgb(bitmap))

@@ -64,10 +64,9 @@ enum Sources {
 
     static func usage() async -> [Provider] {
         await Task.detached(priority: .utility) {
-            let common = ["--provider", "both", "--json", "--no-color"]
-            let quotas = output("codexbar", ["usage", "--source", "oauth", "--no-credits"] + common)
-            let costs = output("codexbar", ["cost", "--days", "1"] + common)
-            return Readings.providers(usage: quotas, costs: costs, now: Date())
+            let quotas = output("codexbar", ["usage", "--source", "oauth", "--no-credits",
+                                              "--provider", "both", "--json", "--no-color"])
+            return Readings.providers(usage: quotas, now: Date())
         }.value
     }
 

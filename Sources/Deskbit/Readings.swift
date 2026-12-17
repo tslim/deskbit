@@ -3,8 +3,17 @@ import Foundation
 struct Provider: Equatable {
     let id: String
     let percent: Int
-    let cost: Double?
     let reset: Date?
+
+    func resetCountdown(at now: Date) -> String? {
+        guard let reset, reset > now else { return nil }
+        // Use the displayed minutes so both animation frames match the live clock.
+        let minutes = Int(floor(reset.timeIntervalSince1970 / 60) - floor(now.timeIntervalSince1970 / 60))
+        let hours = minutes / 60
+        if hours >= 24 { return "\(hours / 24)d \(hours % 24)h" }
+        if hours > 0 { return "\(hours)h \(minutes % 60)m" }
+        return minutes > 0 ? "\(minutes)m" : "<1m"
+    }
 }
 
 struct Meeting: Equatable {
@@ -42,12 +51,6 @@ enum Readings {
         return iso.date(from: value)
     }
 
-    static func day(_ now: Date) -> String {
-        let calendar = Calendar(identifier: .gregorian)
-        return String(format: "%04d-%02d-%02d", calendar.component(.year, from: now),
-                      calendar.component(.month, from: now), calendar.component(.day, from: now))
-    }
-
     private struct Window: Decodable {
         let windowMinutes: Int?
         let usedPercent: Double?
@@ -59,15 +62,9 @@ enum Readings {
         let updatedAt, dataConfidence: String?
     }
 
-    private struct Daily: Decodable {
-        let date: String
-        let totalCost: Double?
-    }
-
     private struct Record: Decodable {
         let provider: String
         let usage: Usage?
-        let daily: [Daily]?
     }
 
     private static func records(_ data: Data) -> [Record] {
@@ -79,10 +76,8 @@ enum Readings {
         }
     }
 
-    static func providers(usage: Data, costs: Data, now: Date) -> [Provider] {
+    static func providers(usage: Data, now: Date) -> [Provider] {
         let rows = records(usage)
-        let local = records(costs)
-        let today = day(now)
         return ["codex", "claude"].compactMap { id in
             guard let value = rows.first(where: { $0.provider == id })?.usage,
                   value.dataConfidence == nil || value.dataConfidence == "exact",
@@ -92,9 +87,7 @@ enum Readings {
                   let percent = week.usedPercent, (0...100).contains(percent) else { return nil }
             let reset = date(week.resetsAt)
             if let reset, reset <= now { return nil }
-            let dollars = local.first(where: { $0.provider == id })?.daily?.first(where: { $0.date == today })?.totalCost
-            return Provider(id: id, percent: Int(percent.rounded()),
-                            cost: dollars.flatMap { $0 >= 0 ? $0 : nil }, reset: reset)
+            return Provider(id: id, percent: Int(percent.rounded()), reset: reset)
         }
     }
 

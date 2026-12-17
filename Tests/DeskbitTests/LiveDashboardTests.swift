@@ -16,7 +16,7 @@ import Testing
     #expect(live.frame(dashboard, at: next.addingTimeInterval(59)) == nil)
 
     let wake = next.addingTimeInterval(3600)
-    let updated = Dashboard(providers: [Provider(id: "codex", percent: 50, cost: nil, reset: nil)])
+    let updated = Dashboard(providers: [Provider(id: "codex", percent: 50, reset: nil)])
     let latest = try #require(live.frame(updated, at: wake))
     #expect(latest.primary == updated.lossless(clock: wake))
     #expect(latest.primary != dashboard.lossless(clock: wake))
@@ -61,16 +61,27 @@ import Testing
     #expect(live.frame(dashboard, at: now) != nil)
 }
 
+@Test @MainActor func liveHidesExpiredQuotaEvenWithinTheSameMinute() throws {
+    let session = LiveDashboard()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let reset = now.addingTimeInterval(30)
+    let board = Dashboard(providers: [Provider(id: "codex", percent: 95, reset: reset)])
+    let before = try #require(session.frame(board, at: now))
+    let after = try #require(session.frame(board, at: reset))
+    #expect(before != after)
+    #expect(after.primary == Dashboard().lossless(clock: reset))
+}
+
 @Test @MainActor func liveUpdatesOnlyVisibleProviderAndMeetingChanges() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let live = LiveDashboard()
     var dashboard = Dashboard()
     #expect(live.frame(dashboard, at: now) != nil)
-    dashboard.providers = [Provider(id: "codex", percent: 5, cost: 2.12, reset: nil)]
+    dashboard.providers = [Provider(id: "codex", percent: 5, reset: now.addingTimeInterval(7200))]
     #expect(live.frame(dashboard, at: now) != nil)
-    dashboard.providers = [Provider(id: "codex", percent: 5, cost: 2.121, reset: now)]
+    dashboard.providers = [Provider(id: "codex", percent: 5, reset: now.addingTimeInterval(7210))]
     #expect(live.frame(dashboard, at: now) == nil)
-    dashboard.providers = [Provider(id: "codex", percent: 6, cost: 2.13, reset: now)]
+    dashboard.providers = [Provider(id: "codex", percent: 6, reset: now.addingTimeInterval(7210))]
     #expect(live.frame(dashboard, at: now) != nil)
     let start = now.addingTimeInterval(3600)
     for title in ["Design", "Review"] {

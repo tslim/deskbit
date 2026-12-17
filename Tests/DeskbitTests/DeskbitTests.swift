@@ -11,26 +11,87 @@ private func row(_ id: String, _ primary: String, _ secondary: String = "null", 
     {"provider":"\(id)","usage":{"updatedAt":"\(at)","primary":\(primary),"secondary":\(secondary)}}
     """
 }
-private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
+private func read(_ rows: [String]) -> [Provider] {
     let json = "[" + rows.joined(separator: ",") + "]"
-    return Readings.providers(usage: Data(json.utf8), costs: Data(costs.utf8), now: now)
+    return Readings.providers(usage: Data(json.utf8), now: now)
 }
 
 @Test func skipsUnavailableOrStaleProviders() {
     let result = read([row("codex", hour, week), #"{"provider":"claude","error":{"message":"unavailable"}}"#])
-    #expect(result == [Provider(id: "codex", percent: 8, cost: nil, reset: nil)])
+    #expect(result == [Provider(id: "codex", percent: 8, reset: nil)])
     #expect(read([row("claude", hour), row("codex", week, at: "2026-12-15T00:00:00Z")]).isEmpty)
     #expect(read([row("claude", #"{"windowMinutes":10080,"usedPercent":101}"#)]).isEmpty)
     #expect(read([row("codex", #"{"windowMinutes":10080,"usedPercent":99,"resetsAt":"2026-12-10T12:00:00Z"}"#)]).isEmpty)
 }
 
-@Test func matchesCostsByProviderAndLocalDate() {
-    let result = read([row("claude", week), row("codex", hour, week)], costs: """
-    [{"provider":"claude","daily":[{"date":"\(Readings.day(now))","totalCost":0}]},
-     {"provider":"codex","daily":[{"date":"2020-01-01","totalCost":1.2}]}]
-    """)
+@Test @MainActor func usageBarsShareWidthAndExpandWithShorterLabels() throws {
+    func widths(_ providers: [Provider]) throws -> [Int] {
+        let bitmap = Dashboard(providers: providers).render(previewTime: now)
+        let rgb = try #require(Lossless.rgb(bitmap))
+        return try providers.indices.map { row in
+            let y = 117 - 20 * (providers.count - 1 - row)
+            func pixel(_ x: Int) -> Data {
+                let start = (y * 160 + x) * 3
+                return rgb[start..<(start + 3)]
+            }
+            // Segment dividers are one pixel wide. The gap before the percentage is wider.
+            let background = pixel(28)
+            let end = try #require((29..<154).first { pixel($0) == background && pixel($0 + 1) == background })
+            return end - 29
+        }
+    }
+    let short = Provider(id: "codex", percent: 8, reset: now.addingTimeInterval(45 * 60))
+    let widePercent = Provider(id: "claude", percent: 100, reset: nil)
+    let long = Provider(id: "codex", percent: 8, reset: now.addingTimeInterval(86340))
+    let both = try widths([long, widePercent])
+    #expect(both[0] == both[1])
+    #expect(try widths([widePercent, long]) == both)
+    let single = try widths([long])[0]
+    #expect(single > both[0])
+    #expect(try widths([short])[0] > single)
+    #expect(try widths([widePercent])[0] > both[1])
+}
+
+@Test @MainActor func weeklyResetChangesTheRowWithoutChangingThePercentage() throws {
+    func rowPixels(_ seconds: TimeInterval) throws -> Data {
+        let provider = Provider(id: "codex", percent: 100, reset: now.addingTimeInterval(seconds))
+        // Keep the column width fixed while the shorter countdown changes.
+        let widest = Provider(id: "claude", percent: 50, reset: now.addingTimeInterval(86340))
+        let bitmap = Dashboard(providers: [widest, provider]).render(previewTime: now)
+        return try #require(Lossless.rgb(bitmap)).suffix(160 * 20 * 3)
+    }
+    let first = try rowPixels(84 * 3600)
+    let next = try rowPixels(83 * 3600)
+    #expect(first != next)
+    for y in 0..<20 {
+        let offset = y * 160 * 3
+        #expect(first.dropFirst(offset).prefix(104 * 3) == next.dropFirst(offset).prefix(104 * 3))
+    }
+}
+
+@Test func weekAndResetComeFromTheSameProviderWindow() {
+    let short = #"{"windowMinutes":300,"usedPercent":92,"resetsAt":"2026-12-16T09:00:00Z"}"#
+    let codex = #"{"windowMinutes":10080,"usedPercent":18,"resetsAt":"2026-12-19T20:30:00Z"}"#
+    let claude = #"{"windowMinutes":10080,"usedPercent":71,"resetsAt":"2026-12-16T09:15:00Z"}"#
+    let result = read([row("claude", claude, short), row("codex", short, codex)])
     #expect(result.map(\.id) == ["codex", "claude"])
-    #expect(result.map(\.cost) == [nil, 0])
+    #expect(result.map(\.percent) == [18, 71])
+    #expect(result.map { $0.resetCountdown(at: now) } == ["3d 12h", "45m"])
+    #expect(read([row("codex", short, week)]).first?.resetCountdown(at: now) == nil)
+}
+
+@Test func resetCountdownChangesUnitsAtDayAndHourBoundaries() {
+    func remaining(_ seconds: TimeInterval) -> String? {
+        Provider(id: "codex", percent: 42, reset: now.addingTimeInterval(seconds)).resetCountdown(at: now)
+    }
+    #expect(remaining(86400) == "1d 0h")
+    #expect(remaining(86399) == "23h 59m")
+    #expect(remaining(3600) == "1h 0m")
+    #expect(remaining(3599) == "59m")
+    #expect(remaining(60) == "1m")
+    #expect(remaining(1) == "<1m")
+    #expect(remaining(0) == nil)
+    #expect(remaining(-1) == nil)
 }
 
 @Test func calendarUsesTheSavedAccountAndDefaultsToPrimary() throws {
@@ -181,8 +242,8 @@ private func read(_ rows: [String], costs: String = "[]") -> [Provider] {
 }
 
 @Test @MainActor func sparseDashboardFillsFromTheBottom() throws {
-    let codex = Provider(id: "codex", percent: 40, cost: 1.2, reset: nil)
-    let claude = Provider(id: "claude", percent: 55, cost: nil, reset: nil)
+    let codex = Provider(id: "codex", percent: 40, reset: nil)
+    let claude = Provider(id: "claude", percent: 55, reset: nil)
     let event = MeetingSlot([Meeting(start: now, title: "Sync")], after: now.addingTimeInterval(-1))
     let agent = Agent(id: "test", phase: .running, timestamp: now)
     func strip(_ panel: Dashboard, _ center: Int) throws -> Data {

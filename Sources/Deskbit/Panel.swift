@@ -98,7 +98,7 @@ struct Panel: View {
                         .interpolation(.none).resizable().frame(width: 320, height: 256)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
-                .help("The clock uses your Mac’s time. Usage is weekly. Costs are today’s estimates in USD.")
+                .help("Each bar shows weekly usage. The countdown shows the time until that limit resets.")
                 if let issue = monitor.calendarIssue {
                     statusRow(DisplayStatus(.warning, issue))
                 }

@@ -5,6 +5,10 @@ struct Dashboard {
     var agents: [Agent] = []
     var meeting: MeetingSlot?
 
+    func activeProviders(at time: Date) -> [Provider] {
+        providers.filter { provider in provider.reset.map { $0 > time } ?? true }
+    }
+
     var attention: Int { agents.filter { $0.phase != .running }.count }
     var agentCounts: [Phase: Int] {
         agents.reduce(into: [:]) { $0[$1.phase, default: 0] += 1 }
@@ -55,7 +59,8 @@ struct Dashboard {
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
         rect(0, 0, 160, 128, ground)
         let sky = Kinabalu.at(previewTime)
-        let rows = min(providers.count, 2) + (agents.isEmpty ? 0 : 1) + (meeting == nil ? 0 : 1)
+        let visible = activeProviders(at: previewTime).prefix(2)
+        let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meeting == nil ? 0 : 1)
         _ = sky.draw(clock: true, alternate: alternate, rows: rows)
 
         let calendar = Calendar(identifier: .gregorian)
@@ -117,17 +122,28 @@ struct Dashboard {
             text(time, 153, y, 12, cream, right: true)
             y -= 21
         }
-        for provider in providers.prefix(2).reversed() {
+        let usage = visible.map {
+            (provider: $0, percent: "\($0.percent)%", countdown: $0.resetCountdown(at: previewTime))
+        }
+        func labelWidth(_ value: String, size: CGFloat) -> Int {
+            let font = NSFont.systemFont(ofSize: size, weight: .bold)
+            return Int(ceil((value as NSString).size(withAttributes: [.font: font]).width))
+        }
+        let barStart = 29, rightEdge = 154, gap = 5
+        let percentWidth = usage.map { labelWidth($0.percent, size: 12) }.max() ?? 0
+        let countdownWidth = usage.compactMap(\.countdown).map { labelWidth($0, size: 11) }.max() ?? 0
+        let percentEdge = countdownWidth == 0 ? rightEdge : rightEdge - countdownWidth - gap
+        let barWidth = max(0, percentEdge - percentWidth - gap - barStart)
+
+        for (provider, percent, countdown) in usage.reversed() {
             let ink = provider.id == "codex" ? 0x7fcaff : 0xff9c6b
             image(provider.id, 8, y-7, 15, 15)
-            let width = provider.cost == nil ? 84 : 44
-            rect(29, y-3, width, 7, 0x443e5d)
-            rect(29, y-3, Int((Double(width) * Double(provider.percent) / 100).rounded()), 7, ink)
-            for tick in 1..<8 { rect(29 + width*tick/8, y-3, 1, 7, ground) }
-            text("\(provider.percent)%", 63+width, y, 12, ink, right: true)
-            if let cost = provider.cost {
-                let price = String(format: cost >= 100 ? "$%.0f" : "$%.2f", cost)
-                text(price, 154, y, price.count > 6 ? 10 : 12, cream, right: true)
+            rect(barStart, y-3, barWidth, 7, 0x443e5d)
+            rect(barStart, y-3, Int((Double(barWidth) * Double(provider.percent) / 100).rounded()), 7, ink)
+            for tick in 1..<8 { rect(barStart + barWidth*tick/8, y-3, 1, 7, ground) }
+            text(percent, percentEdge, y, 12, ink, right: true)
+            if let countdown {
+                text(countdown, rightEdge, y, 11, cream, right: true)
             }
             y -= 20
         }
