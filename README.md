@@ -90,7 +90,9 @@ The menu bar icon shows `D` when idle and `>_` with the session count while agen
 
 ### Battery and connection status
 
-The battery icon at the top right of the Mac preview shows the MiniToo’s charge. It is green above 50%, orange from 20% to 50%, and red below 20%. A lightning bolt means the speaker is charging. Deskbit hides the icon if macOS reports no MiniToo battery or more than one.
+The battery icon at the top right of the Mac preview shows the MiniToo’s charge. It is green above 50%, orange from 20% to 50%, and red below 20%. A lightning bolt means macOS reports that the speaker is charging.
+
+After a reconnect, the MiniToo can disappear from the macOS power report. Deskbit then checks the connected Bluetooth device for a percentage. This reading does not include charging status. Deskbit hides the icon if the reading is missing or ambiguous.
 
 **Check the status below the preview to confirm a display update.** The battery can still appear over the audio connection when the display is offline. A green checkmark next to **Last sent** means the MiniToo acknowledged the update. The stopwatch shows the transfer time, not the time it took to draw the image.
 

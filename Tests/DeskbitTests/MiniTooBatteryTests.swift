@@ -15,6 +15,22 @@ import Testing
             MiniTooBattery(percent: 100, charging: false))
 }
 
+@Test func miniTooBatteryFallsBackWhenMacOSDropsThePowerSource() {
+    let report = "-Keyboard (id=15) 45%; charging present: true"
+    #expect(MiniTooBattery.parse(report, bluetooth: { [90] }) ==
+            MiniTooBattery(percent: 90, charging: false))
+    for levels: [Int?] in [[], [nil], [0], [-1], [101], [90, 70], [90, nil]] {
+        #expect(MiniTooBattery.parse(report, bluetooth: { levels }) == nil)
+    }
+}
+
+@Test func miniTooBatteryPrefersPowerSourceAndPreservesAmbiguity() {
+    let report = "-Divoom MiniToo-Audio (id=1) 25%; charging present: true"
+    #expect(MiniTooBattery.parse(report, bluetooth: { [90] }) ==
+            MiniTooBattery(percent: 25, charging: true))
+    #expect(MiniTooBattery.parse(report + "\n" + report, bluetooth: { [90] }) == nil)
+}
+
 @Test func miniTooBatteryHidesUnavailableOrAmbiguousReadings() {
     let speaker = "-Divoom MiniToo-Audio (id=1) 50%; discharging present: true"
     for report in ["", "-Other MiniToo-Audio (id=1) 90%; charging present: true",
