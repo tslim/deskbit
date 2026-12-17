@@ -1,108 +1,171 @@
-# Deskbit
+# <img src="docs/previews/deskbit.png" width="36" alt=""> Deskbit
 
-Deskbit is a macOS menu bar app for the Divoom MiniToo. It draws a 160 × 128 dashboard with a view of Mount Kinabalu. The Mac preview shows the local date and time and updates every minute. The exported PNG shows the time of export. Neither requires a speaker.
+**A programmable desktop dashboard for the Divoom MiniToo.**
 
-## Mount Kinabalu throughout the day
+See how much of your weekly AI quota you’ve used, which coding sessions need attention, and when your next meeting starts. Deskbit runs in the macOS menu bar and draws the dashboard over an animated view of Mount Kinabalu, Sabah.
 
-Choose **Settings → Display → Display mode → Dashboard** for data, or **Clock and date** for the full landscape. Both use the Mac’s clock. When the Mac sleeps, Deskbit tries to replace either view with the landscape alone.
+<img src="docs/previews/compatibility.png" width="449" alt="macOS 14+ target · Swift 6 tools · Tested on MiniToo firmware 2.4.0">
 
-| Scene | Sleep | Clock and date | Dashboard |
+| Dashboard | Clock and date | Mac asleep |
+| :---: | :---: | :---: |
+| ![Daytime dashboard with sample usage, agents and meeting](docs/previews/dashboard-day.gif) | ![Sunset clock and date](docs/previews/clock-sunset.gif) | ![Night landscape with village lights](docs/previews/sleep-night.gif) |
+
+[Install Deskbit](#installation) · [Connect a MiniToo](#quick-start) · [Read the dashboard](#dashboard-guide) · [Set up integrations](#integrations) · [Troubleshooting](#troubleshooting)
+
+## Features
+
+- Track weekly Codex and Claude usage and the time until each limit resets.
+- Monitor multiple coding sessions. The menu bar shows how many need your attention.
+- See your next Google Calendar meeting and its start time in 24-hour format.
+- Play music on the MiniToo while Deskbit updates its 160 × 128 display.
+- Preview the dashboard on your Mac or [export a PNG](docs/development.md#export-a-dashboard) without a MiniToo.
+
+## Display modes
+
+Choose **Settings → Display → Display mode**. **Dashboard** adds rows as data becomes available. **Clock and date** hides all data rows and gives the landscape more room.
+
+When your Mac sleeps, Deskbit tries to show the landscape alone. This happens automatically in either mode. The MiniToo loops that scene until the Mac wakes. Deskbit then reconnects, checks for fresh data, and restores your selected view.
+
+**The last image can stay visible if Bluetooth disconnects before sleep.** If a meeting title is sensitive, switch to **Clock and date** and check the MiniToo before you leave.
+
+### Mount Kinabalu throughout the day
+
+The clock follows your Mac’s time zone. The scenery follows the sun in Kota Kinabalu, even when you travel. Deskbit calculates the sun’s position offline. Watch for chimney smoke at dawn, birds in daylight, and stars and village lights after sunset.
+
+<details>
+<summary>Compare all 12 animated previews</summary>
+
+| Scene | Dashboard | Clock and date | Sleep |
 | --- | --- | --- | --- |
-| Sunrise · 06:17 | ![Sunrise sleep](docs/previews/sleep-sunrise.gif) | ![Sunrise clock](docs/previews/clock-sunrise.gif) | ![Sunrise dashboard](docs/previews/dashboard-sunrise.gif) |
-| Day · 12:11 | ![Day sleep](docs/previews/sleep-day.gif) | ![Day clock](docs/previews/clock-day.gif) | ![Day dashboard](docs/previews/dashboard-day.gif) |
-| Sunset · 18:04 | ![Sunset sleep](docs/previews/sleep-sunset.gif) | ![Sunset clock](docs/previews/clock-sunset.gif) | ![Sunset dashboard](docs/previews/dashboard-sunset.gif) |
-| Night · 21:45 | ![Night sleep](docs/previews/sleep-night.gif) | ![Night clock](docs/previews/clock-night.gif) | ![Night dashboard](docs/previews/dashboard-night.gif) |
+| Sunrise · 06:17 | ![Sunrise dashboard](docs/previews/dashboard-sunrise.gif) | ![Sunrise clock](docs/previews/clock-sunrise.gif) | ![Sunrise sleep](docs/previews/sleep-sunrise.gif) |
+| Day · 12:11 | ![Day dashboard](docs/previews/dashboard-day.gif) | ![Day clock](docs/previews/clock-day.gif) | ![Day sleep](docs/previews/sleep-day.gif) |
+| Sunset · 18:04 | ![Sunset dashboard](docs/previews/dashboard-sunset.gif) | ![Sunset clock](docs/previews/clock-sunset.gif) | ![Sunset sleep](docs/previews/sleep-sunset.gif) |
+| Night · 21:45 | ![Night dashboard](docs/previews/dashboard-night.gif) | ![Night clock](docs/previews/clock-night.gif) | ![Night sleep](docs/previews/sleep-night.gif) |
 
-These examples use sample data and local times in Kota Kinabalu on 16 December. The transition times change with the seasons.
+The previews use sample data and local times in Kota Kinabalu on 16 December. The transition times change throughout the year.
 
-## Build and open the app
+</details>
 
-Deskbit targets macOS 14 or later. Use the Swift 6 command line tools and Homebrew. Build on a Mac with a compatible LZO library. A Homebrew bottle built for a newer macOS release can raise the minimum OS version. The app includes the LZO library and its license.
+## Requirements
 
-Run these commands in the repository root:
+- A Mac with Swift 6 command line tools and [Homebrew](https://brew.sh/). Deskbit targets macOS 14 or later. The Homebrew LZO library must also support your macOS version. Some builds require macOS 15 or later.
+- A Divoom MiniToo and Bluetooth access for live updates. Neither is necessary for the Mac preview.
+- Optional: the CodexBar CLI for usage, `gog` for Google Calendar, and Pi or another coding agent for session status. The clock and landscape work without them.
+
+## Installation
+
+From the repository root, run:
 
 ```sh
 brew install pkgconf lzo
-scripts/test.sh
 scripts/build.sh
-open .build/Deskbit.app
+mkdir -p "$HOME/Applications"
+ditto .build/Deskbit.app "$HOME/Applications/Deskbit.app"
+open "$HOME/Applications/Deskbit.app"
 ```
 
-To test the Pi extension, run `node --test Tests/Pi/deskbit.test.mjs` with Node.js 24 or later.
+Click the MiniToo icon in the menu bar to see the preview. Live updates are off on first launch.
 
-Click the MiniToo icon in the menu bar. It shows **D** when idle, **`>_`** while an agent works, and **!** when an agent needs your attention. Click the gear in the upper-right corner to open **Settings**. Use the back arrow to return to the dashboard. Select **General** to manage login, the Pi extension, or **Quit Deskbit**. Select **Display** for live updates, display mode, and animation. Select **Calendar** for Google Calendar. Live updates are off on first launch. To export the current usage and agent data to a new PNG without a device, run:
+To start Deskbit automatically, open **Settings → General** and turn on **Launch at Login**. If macOS asks for approval, click **Allow Deskbit in Login Items…**. Keep the app at the same path when you update it.
 
-```sh
-.build/Deskbit.app/Contents/MacOS/Deskbit --preview /tmp/deskbit.png
+## Quick start
+
+1. Close the Divoom phone app. Keep only the MiniToo you want to use in range.
+2. Click the Deskbit menu bar icon, then the gear. In **Display**, turn on **Live updates**. Allow Bluetooth access if prompted.
+3. Click the back arrow. Check for a green checkmark and confirm that the MiniToo shows the preview.
+
+You can now close the menu. Keep Deskbit running. It remembers this MiniToo and reconnects when you open Deskbit, wake your Mac, or restore Bluetooth.
+
+To check the connection without changing the screen, use **Find MiniToo** while live updates are off. To forget the display, turn off **Live updates**. Use the speaker controls or the Divoom app to restore a native clock face.
+
+## Dashboard guide
+
+![12:11 on 16 December: two agents working, 39% of the weekly Codex quota used, reset in 3 days and 6 hours, and Design review at 14:00](docs/previews/dashboard-guide.png)
+
+- **Usage:** Blue is Codex. Orange is Claude. Each eight-segment bar shows the percentage **used**, not the amount left. The countdown belongs to that same weekly limit. If the provider gives no reset time, only the bar and percentage appear.
+- **Agent activity:** The terminal icon means **Working**. A speech bubble means **Waiting**. A red triangle means **Failed**. Check the session, then click **Dismiss** in Deskbit to clear the failure.
+- **Calendar:** Long titles end with an ellipsis. If two meetings start at the same time, you see `2 events` instead of a title.
+
+The menu bar icon shows `D` when idle and `>_` with the session count while agents work. If any sessions are waiting or failed, `!` and the number of those sessions take priority.
+
+## Settings
+
+Click the gear to open Settings. Use the back arrow to return to the preview.
+
+| General | Display | Calendar |
+| :---: | :---: | :---: |
+| ![General: Launch at Login, Pi extension and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
+
+**Animate dashboard** controls both live views and the sleep landscape. Turn it off for a still image.
+
+## Integrations
+
+### Codex and Claude
+
+Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit reads weekly usage automatically. It hides unavailable or expired readings until CodexBar returns a valid weekly quota.
+
+### Google Calendar
+
+1. Authorize a Google account for Calendar access in [gog](https://gogcli.sh/).
+2. Open **Settings → Calendar** and enter that email address. If Deskbit suggests an account, confirm it before the first request.
+3. Leave **Calendar ID** blank or use `primary` for your own calendar. For a shared calendar, paste its ID. Click **Save calendar**.
+
+Deskbit checks the next seven days for timed events. It skips cancelled, declined, and all-day events. To stop calendar checks, clear **Google account** and save.
+
+### Pi and other coding agents
+
+In **Settings → General**, click **Install** next to **Pi extension**. Start a new Pi session or run `/reload` in each open session. Deskbit does not overwrite an existing extension.
+
+**Waiting** can mean a dialog needs an answer, a reply is unread, or Pi asked a question. Pi has no read receipts. Deskbit uses terminal activity to estimate when you’ve read a reply. A reply that ends in a question mark stays **Waiting** until you send another prompt.
+
+Other agents can [report session status from the command line](docs/development.md#report-agent-status).
+
+## How it works
+
+```text
+CodexBar ─────────────┐
+Google Calendar (gog) ├──→ Deskbit → 160 × 128 image → LZO → Bluetooth LE → MiniToo
+Local agent reports ──┘
 ```
 
-## Launch at login
+| What changes | When |
+| --- | --- |
+| Clock, date and reset countdowns | Each minute |
+| Weekly usage | Every minute |
+| Google Calendar | Every five minutes |
+| Agent status | When a report changes or a tracked Pi process exits |
+| Landscape | At dawn, daylight, sunset and night in Kota Kinabalu |
+| Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
 
-Copy `.build/Deskbit.app` to `~/Applications` and open that copy. In **Settings → General**, turn on **Launch at Login**. If macOS requests approval, use the Login Items button. Keep the app at that path when you update it. The build folder can disappear during a clean build.
+Click **Refresh data** to check usage and Calendar immediately. Deskbit skips duplicate images. The stopwatch shows how long the MiniToo took to acknowledge the transfer, not how long it took to draw the image.
 
-To check the registration without opening the menu, run:
+## Privacy
 
-```sh
-~/Applications/Deskbit.app/Contents/MacOS/Deskbit --login-item status
-```
+Deskbit stores the display identifier and calendar settings on your Mac. It uses the accounts you authorized in CodexBar and `gog` without changing your default Google account.
 
-## Show the dashboard on the MiniToo
+Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
 
-Close the Divoom phone app and keep one MiniToo in range. Click the Deskbit menu bar icon, open **Settings → Display**, and turn on **Live updates**. Allow Bluetooth access if prompted.
+Anyone who can see the MiniToo can read the current image. Disconnecting the speaker or quitting Deskbit does not erase it.
 
-The landscape follows the sun in Kota Kinabalu, Sabah, even when you travel. Deskbit calculates the sun’s position offline. Sunrise and sunset colors appear when the sun is between 6° below and 6° above the horizon. The night scene starts at the end of civil twilight. The clock and date still use the Mac’s time zone.
+## Troubleshooting
 
-Deskbit updates the clock every minute and watches the agent folder for changes. It groups changes that arrive within 150 ms. It sends updated usage and meetings when new readings change the display. These checks do not increase the frequency of CodexBar or Google Calendar requests.
+| Problem | What to check |
+| --- | --- |
+| MiniToo not found | Close the phone app. Check **System Settings → Privacy & Security → Bluetooth → Deskbit**. Allow up to 20 seconds for discovery. |
+| Music works but the clock has stopped | Audio and display use separate connections. Check **Live updates** and the status under the preview. Deskbit retries the saved display after 15 seconds. |
+| You want to switch displays | Turn **Live updates** off. Keep only the new MiniToo in range, then turn it on again. |
+| Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. |
+| Meetings are missing | Check the account’s Calendar permission in `gog`, the calendar ID, and the next event’s start time. |
+| Pi status is missing | Check **General → Pi extension** and run `/reload`. If you see **Existing file**, [check the installed extension](docs/development.md#manage-the-pi-extension). |
 
-**Settings → Display → Animate dashboard** controls both live and sleep views. Birds flap their wings, chimney smoke rises at dawn, and village lights and stars twinkle after sunset. The clock colon blinks in both live views. The MiniToo loops two frames locally, at 500 ms per live frame or one second per sleep frame. Turn off animation to send a single frame. PNG exports are still images.
+## Development
 
-Deskbit compresses each frame with LZO1X and checks that it decodes to the original RGB pixels. This removes the loading hourglass on the tested MiniToo (firmware 2.4.0). Deskbit waits for the MiniToo to accept each live upload. It then sends up to four data packets at a time and checks every acknowledgement. If a batch times out, Deskbit reconnects and retries with fewer packets. The time in the menu measures the transfer, not how long the MiniToo takes to draw the image.
+See the [developer guide](docs/development.md) for tests, command-line examples, source files, and Bluetooth transfer details.
 
-Deskbit sends one update at a time. If data changes during a transfer, Deskbit checks the latest state after the MiniToo acknowledges the last packet. It skips duplicate images.
+## Credits and references
 
-You can close the menu. Keep Deskbit open for automatic updates. After a successful live connection, Deskbit saves the Bluetooth identifier on this Mac. It reconnects and sends the dashboard when you open the app or log in with **Launch at Login** enabled. If the display is unavailable, Deskbit waits 15 seconds after a failed attempt and retries the same device. It does not switch to another speaker.
-
-Turn off **Settings → Display → Live updates** to forget the display and stop automatic reconnection. To change displays, turn live mode off and then on with only the new MiniToo in range. Turn live mode off before using the phone app or other display controls. **Find MiniToo** checks the connection without changing the screen. To switch back to a clock face, use the speaker controls or the Divoom app.
-
-### Sleep and wake
-
-With **Live updates** on, Deskbit gives the connected MiniToo up to three seconds to receive the landscape before system sleep. The scene reflects the time the Mac went to sleep. It does not change from day to night while the Mac sleeps. On wake, Deskbit reconnects to the same MiniToo, checks the data sources, and restores the selected live view.
-
-If Bluetooth stops before the transfer finishes, the previous image can remain visible, including any meeting title. Sleep mode is not a privacy control. A disconnected MiniToo also keeps its last image.
-
-## Connect data sources
-
-- **Usage:** Install [CodexBar](https://github.com/steipete/CodexBar) and sign in to your providers. Deskbit checks weekly usage every minute. Each bar shows the percentage used. The countdown shows when that provider’s weekly limit resets, for example `3d 12h`, `12h 30m`, or `45m`. The bars share the space left after the widest percentage and countdown. If no reset time is available, the bars expand to fill that space. Deskbit hides expired readings until it receives a new weekly reading.
-- **Calendar:** In **Settings → Calendar**, enter the email of a Google account that has Calendar access in `gog`. Select **Save calendar**. Deskbit checks that calendar every five minutes without changing your system default. Manual refresh checks both CodexBar and Calendar. Leave **Calendar ID** blank or use `primary` for the account's own calendar. For a shared calendar, enter its ID instead. Clear **Google account** and save to turn off Calendar. If you previously entered only a calendar email, confirm the suggested account before the first request. The dashboard and its menu preview show the next timed meeting in the next seven days. The start time uses the Mac’s time zone and a 24-hour clock. Long titles end with an ellipsis. If several meetings start at the same time, the dashboard shows the count. The title can remain visible on the speaker after disconnection. Deskbit skips declined, cancelled, and all-day events.
-- **Agents:** A local command reports one state per session. A new state replaces the previous one. Only waiting and failed sessions need attention. Report `clear` when a task finishes or the session closes. Older clients can still send `ready` to clear a task. Records without a verified Pi process expire after 24 hours. For Pi, use the installer below.
-
-### Pi coding agent
-
-Open **Settings → General** and click **Install** next to **Pi extension**. Deskbit copies the bundled extension to `~/.pi/agent/extensions/deskbit.ts`. It does not replace an existing extension. Start a new Pi session or run `/reload` in each open session.
-
-Each Pi session reports its project folder name, a random suffix, its state, its process ID, and a timestamp. Deskbit watches the process for exit, including crashes. It rechecks records at startup and once a minute. If macOS has reused an ID, Deskbit checks the process start time against the report before keeping it. Live sessions can wait longer than 24 hours.
-
-No prompts or replies are stored. Blocking dialogs show **Waiting** until you respond.
-
-In the Pi terminal, a new reply also shows **Waiting**. Pi has no read receipts. Deskbit treats a return to the pane (if the terminal reports focus), typing, clicking, or scrolling as a read. If a reply ends in a question mark, it stays **Waiting** until you send another prompt. Background runs do not create unread alerts. Deskbit does not save keystrokes or message content.
-
-If a task fails, click **Dismiss** to clear its status or start another task. Interrupting a run, closing the session, or reloading Pi clears the entry.
-
-For a command-line install, run `~/Applications/Deskbit.app/Contents/MacOS/Deskbit --install-pi-extension`. To uninstall, remove the installed `deskbit.ts` and reload Pi.
-
-### Other agents
-
-```sh
-app=.build/Deskbit.app/Contents/MacOS/Deskbit
-"$app" --agent project-a running
-"$app" --agent project-a waiting
-"$app" --agent project-a clear
-```
-
-Use a unique session name with letters, digits, dots, underscores, or hyphens. The first character must be a letter or digit. Deskbit stores these reports under `~/Library/Application Support/Deskbit/Agents/`.
-
-## References
-
+- [Mount Kinabalu from Kundasang](https://commons.wikimedia.org/wiki/File:Kinabalu_Sabah_Borneo_Kampong_Kundasang_panorama_2.jpg), a reference for the pixel art
+- [LZO](https://www.oberhumer.com/opensource/lzo/) for lossless compression. The app includes the library and its license.
 - [MiniToo Bluetooth Low Energy packets and JPEG transfers](https://github.com/neon9809/hermes-minitoo/blob/main/references/protocol.md)
 - [Lossless MiniToo frames](https://github.com/sirnugget11/divoom-minitoo-dotnet/blob/main/docs/live-streaming-without-spinner-or-checkerboard.md)
 - [MiniToo live animation format](https://github.com/bugzmanov/divoom-minitoo/blob/main/FINDINGS.md#8i-live-status-animation-via-spp_app_new_gif_cmd2020-0x8b--works)

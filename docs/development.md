@@ -1,0 +1,121 @@
+# Deskbit developer guide
+
+[Install Deskbit](../README.md#installation) before you use the command-line examples. Run build and test commands from the repository root.
+
+## Build and test
+
+```sh
+scripts/test.sh -Xswiftc -strict-concurrency=complete
+node --test Tests/Pi/deskbit.test.mjs
+scripts/build.sh
+codesign --verify --deep --strict .build/Deskbit.app
+```
+
+Use Node.js 24 or later for the Pi tests. The Swift test script loads the testing macros for the command line tools. The build script bundles the LZO library and its license, updates the library path, and signs the app locally.
+
+To test a build without installing it, quit the installed copy first. Then run `open .build/Deskbit.app`. Both copies use the same preferences. If live updates are on, the test build can reconnect to your saved MiniToo. Use the installed copy for **Launch at Login** because a clean build can remove `.build`.
+
+## Command-line reference
+
+Set the executable path once per shell session:
+
+```sh
+app="$HOME/Applications/Deskbit.app/Contents/MacOS/Deskbit"
+```
+
+For a local build, use `app=.build/Deskbit.app/Contents/MacOS/Deskbit` instead.
+
+### Export a dashboard
+
+```sh
+out="$(mktemp -d)/deskbit.png"
+"$app" --preview "$out"
+open "$out"
+```
+
+This writes a still 160 × 128 PNG with the current time and available dashboard data. It does not require a MiniToo or overwrite an existing file. Check for meeting titles before you share the image.
+
+### Check the login item
+
+```sh
+"$app" --login-item status
+```
+
+Replace `status` with `enable` or `disable` to change the registration. macOS can require approval in **Login Items**.
+
+### Manage the Pi extension
+
+```sh
+"$app" --install-pi-extension
+```
+
+The installer copies the bundled extension to `~/.pi/agent/extensions/deskbit.ts`. Run `/reload` in each open Pi session after installation.
+
+If Deskbit shows **Existing file**, check `~/.pi/agent/extensions/` for `deskbit.ts`, `deskbit.js`, or `deskbit`. The installer leaves existing files, directories, and symbolic links in place. Compare your copy with the [bundled extension](../Sources/Deskbit/Pi/deskbit.ts) before you replace anything. To uninstall the bundled extension, remove only the copy you installed and reload Pi.
+
+### Report agent status
+
+Give each concurrent session a unique name. Each new report replaces the previous state for that name. For example, an agent can start a task, ask for approval, resume, then finish:
+
+```sh
+"$app" --agent project-a running
+"$app" --agent project-a waiting
+"$app" --agent project-a running
+"$app" --agent project-a clear
+```
+
+| State | When to send it |
+| --- | --- |
+| `running` | The agent starts or resumes work. |
+| `waiting` | The agent needs a response. |
+| `failed` | The task failed. The user can dismiss the failure in Deskbit. |
+| `clear` | The task finished successfully, the user interrupted it, or the session closed. |
+
+Names must contain 1–80 ASCII letters, digits, dots, underscores, or hyphens. Start with a letter or digit. Do not include sensitive text. Older clients can still send `ready` as an alias for `clear`.
+
+Reports are local files in `~/Library/Application Support/Deskbit/Agents/`. Deskbit groups changes that arrive within 150 ms. It also checks the folder at startup and about once a minute. Reports without a verified process expire after 24 hours.
+
+<details>
+<summary>Pi process tracking and unread replies</summary>
+
+Pi includes the project folder name and a random suffix in each session ID. It also reports its process ID. Deskbit checks process ownership and start time to detect reused IDs. It watches for process exits, including crashes. Verified sessions can stay active for more than 24 hours.
+
+Pi reports **Waiting** while a dialog is open. In the terminal, returning focus to the pane, typing, clicking, or scrolling clears an ordinary unread reply. Focus detection depends on the terminal. A reply that ends in a question mark stays **Waiting** until the next prompt. Background runs do not create unread alerts.
+
+A new task replaces a failure. Interrupting a run, closing the session, or reloading Pi clears its entry.
+
+</details>
+
+### Check usage data
+
+To check the same data Deskbit requests, run:
+
+```sh
+codexbar usage --source oauth --no-credits --provider both --json --no-color
+```
+
+Look for a `primary` or `secondary` window with `windowMinutes` equal to `10080` and `usedPercent` between 0 and 100. Deskbit uses `resetsAt` from that same window. It rejects errors, estimates, readings older than 15 minutes, and windows that have already reset. A missing reset time leaves the countdown blank.
+
+Deskbit looks for `codexbar` and `gog` in `/opt/homebrew/bin`, `/usr/local/bin`, then the app’s `PATH`. The menu bar app can have a different `PATH` from your shell.
+
+## Source map
+
+| Area | Entry points |
+| --- | --- |
+| Menu bar, settings and commands | [DeskbitApp.swift](../Sources/Deskbit/DeskbitApp.swift), [Panel.swift](../Sources/Deskbit/Panel.swift) |
+| Refresh schedule and data sources | [Monitor.swift](../Sources/Deskbit/Monitor.swift), [Sources.swift](../Sources/Deskbit/Sources.swift), [Readings.swift](../Sources/Deskbit/Readings.swift) |
+| Sessions and process exits | [Agents.swift](../Sources/Deskbit/Agents.swift), [AgentWatcher.swift](../Sources/Deskbit/AgentWatcher.swift) |
+| Dashboard and landscape | [Dashboard.swift](../Sources/Deskbit/Dashboard.swift), [Kinabalu.swift](../Sources/Deskbit/Kinabalu.swift), [Ambient.swift](../Sources/Deskbit/Ambient.swift) |
+| Sleep and wake | [SystemPower.swift](../Sources/Deskbit/SystemPower.swift) |
+| Connection and image updates | [MiniToo.swift](../Sources/Deskbit/MiniToo.swift), [LiveDashboard.swift](../Sources/Deskbit/LiveDashboard.swift) |
+| Compression and packets | [Lossless.swift](../Sources/Deskbit/Lossless.swift), [verified.h](../Sources/CLZO/verified.h), [Packets.swift](../Sources/Deskbit/Packets.swift), [PacketWindow.swift](../Sources/Deskbit/PacketWindow.swift) |
+
+## Rendering and Bluetooth transfers
+
+Deskbit calculates solar elevation for Kota Kinabalu. Sunrise and sunset colors appear between 6° below and 6° above the horizon. Night starts at the end of civil twilight. The clock and meeting times use the Mac’s time zone instead.
+
+Deskbit compresses each RGB frame with LZO1X. It decompresses the result and compares the bytes with the original before transmission. On the tested MiniToo with firmware 2.4.0, this format avoids the loading hourglass.
+
+The MiniToo accepts the upload before Deskbit sends batches of up to four data packets. Deskbit checks each acknowledgement. If a batch times out, it reconnects and retries with a smaller batch. Only one image transfer runs at a time. After the last acknowledgement, Deskbit checks the latest state and skips duplicate images.
+
+With animation on, the MiniToo loops two frames at 500 ms per frame for live views and one second per frame during sleep. With animation off, Deskbit sends one frame. Before system sleep, Deskbit allows up to three seconds to transfer the landscape. If Bluetooth stops first, the previous image can remain visible.
