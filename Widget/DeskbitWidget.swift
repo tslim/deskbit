@@ -19,9 +19,8 @@ struct DeskbitTimeline: TimelineProvider {
         context.family == .systemSmall ? DeskbitEntry(date: Date(), content: .init()) : .sample(at: Date())
     }
 
-    private func load(_ context: Context) -> WidgetSnapshot? {
-        guard context.family != .systemSmall, let file = WidgetSnapshot.file else { return nil }
-        return WidgetSnapshot.read(from: file)
+    private func load() -> WidgetSnapshot? {
+        WidgetSnapshot.file.flatMap { WidgetSnapshot.read(from: $0) }
     }
 
     func getSnapshot(in context: Context, completion: @escaping (DeskbitEntry) -> Void) {
@@ -29,21 +28,23 @@ struct DeskbitTimeline: TimelineProvider {
         if context.isPreview {
             completion(placeholder(in: context))
         } else {
-            completion(DeskbitEntry(date: now, content: load(context)?.visible(at: now) ?? .init()))
+            let content = load()?.visible(at: now, clockOnly: context.family == .systemSmall)
+            completion(DeskbitEntry(date: now, content: content ?? .init()))
         }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DeskbitEntry>) -> Void) {
         let now = Date()
-        let snapshot = load(context)
+        let snapshot = load()
+        let clockOnly = context.family == .systemSmall
         let minute = floor(now.timeIntervalSince1970 / 60) * 60
-        var entries = [DeskbitEntry(date: now, content: snapshot?.visible(at: now) ?? .init())]
+        var entries = [DeskbitEntry(date: now, content: snapshot?.visible(at: now, clockOnly: clockOnly) ?? .init())]
         for offset in 1...60 {
             let date = Date(timeIntervalSince1970: minute + Double(offset * 60))
-            let content = snapshot?.visible(at: date) ?? .init()
+            let content = snapshot?.visible(at: date, clockOnly: clockOnly) ?? .init()
             // On macOS 15 and later the system advances the clock without new entries.
             if #available(macOS 15, *), let last = entries.last, last.content == content,
-               content.providers.isEmpty, Kinabalu.at(last.date) == Kinabalu.at(date),
+               content.providers.isEmpty, content.background != nil || Kinabalu.at(last.date) == Kinabalu.at(date),
                Calendar.current.isDate(last.date, inSameDayAs: date) { continue }
             entries.append(DeskbitEntry(date: date, content: content))
         }

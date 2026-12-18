@@ -71,7 +71,7 @@ struct DeskbitView: View {
         let prefix = wide ? "Wide-" : "Compact-"
         return Color.clear
             .overlay(alignment: .top) {
-                art(prefix + Kinabalu.at(date).rawValue).scaledToFill()
+                art(prefix + (content.background ?? .at(date)).rawValue).scaledToFill()
             }
             .clipped()
             .overlay {

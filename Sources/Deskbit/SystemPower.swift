@@ -49,7 +49,8 @@ final class SystemPower {
                 IOAllowPowerChange(connection, token)
                 return
             }
-            monitor.link.prepareForSleep(at: Date(), animated: monitor.animated) { [connection] in
+            monitor.link.prepareForSleep(background: monitor.dashboard.scene(at: Date()),
+                                         animated: monitor.animated) { [connection] in
                 IOAllowPowerChange(connection, token)
             }
         case .awake, .cancelled:
@@ -61,7 +62,7 @@ final class SystemPower {
 
     @objc private func sleepFallback() {
         guard let monitor else { return }
-        monitor.link.prepareForSleep(at: Date(), animated: monitor.animated) {}
+        monitor.link.prepareForSleep(background: monitor.dashboard.scene(at: Date()), animated: monitor.animated) {}
     }
 
     @objc private func wakeFallback() { monitor?.wake() }

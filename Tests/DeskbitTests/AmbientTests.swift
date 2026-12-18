@@ -59,7 +59,7 @@ import Testing
 @Test @MainActor func sleepWithoutLiveDoesNotStartBluetooth() {
     let link = MiniToo()
     var acknowledgements = 0
-    link.prepareForSleep(at: Date(), animated: true) { acknowledgements += 1 }
+    link.prepareForSleep(background: .sunset, animated: true) { acknowledgements += 1 }
     #expect(acknowledgements == 1)
     link.start(.live)
     #expect(!link.isLive && !link.busy)

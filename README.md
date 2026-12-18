@@ -31,7 +31,9 @@ When your Mac sleeps, Deskbit tries to show the landscape alone. This happens au
 
 ### Mount Kinabalu throughout the day
 
-The clock follows your Mac’s time zone. The scenery follows the sun in Kota Kinabalu, even when you travel. Deskbit calculates the sun’s position offline. Watch for chimney smoke at dawn, birds in daylight, and stars and village lights after sunset.
+In **Settings → Display → Background**, choose **Automatic** to follow the sun in Kota Kinabalu. Deskbit calculates the times offline. The sunrise and sunset scenes each last about 50 minutes. The exact times change throughout the year.
+
+Choose **Sunrise**, **Day**, **Sunset**, or **Night** to keep one scene on the menu preview, MiniToo, sleep display, and widgets. Deskbit remembers your choice. The clock always follows your Mac’s time zone.
 
 <details>
 <summary>Compare all 12 animated previews</summary>
@@ -97,7 +99,7 @@ All three sizes use the MiniToo dashboard’s pixel clock and date. The 24-hour 
 
 Choose **Dashboard** in **Settings → Display → Display mode** to show data on the medium and large widgets. **Clock and date** hides the rows on both. **Live updates** controls the MiniToo only.
 
-Keep Deskbit running for fresh data. macOS schedules widget updates, so the widget can lag behind the menu bar. After 15 minutes without a new snapshot, the widget requests a clock-only view. The scenery follows daylight in Kota Kinabalu, but the widget does not loop the MiniToo animations.
+Keep Deskbit running for fresh data. macOS schedules widget updates, so the widget can lag behind the menu bar. After 15 minutes without a new snapshot, the widget requests a clock-only view. The widget keeps your background setting but does not loop the MiniToo animations.
 
 ## Dashboard guide
 
@@ -125,7 +127,7 @@ Click the gear to open Settings. Use the back arrow to return to the preview.
 
 | General | Display | Calendar |
 | :---: | :---: | :---: |
-| ![General: Launch at Login, Pi extension and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
+| ![General: Launch at Login, Pi extension and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode, Background and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
 
 **Animate dashboard** controls both live views and the sleep landscape. Turn it off for a still image.
 
@@ -165,7 +167,7 @@ Local agent reports ──┘
 | Weekly usage | Every minute |
 | Google Calendar | Every five minutes |
 | Agent status | When a report changes or a tracked Pi process exits |
-| Landscape | At dawn, daylight, sunset and night in Kota Kinabalu |
+| Landscape | At dawn, daylight, sunset and night in Kota Kinabalu when **Background** is **Automatic** |
 | Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
 
 Deskbit skips duplicate images. A change to the battery level only updates the Mac preview header. It does not trigger a Bluetooth transfer.
@@ -176,7 +178,7 @@ Deskbit stores the display identifier and calendar settings on your Mac. It uses
 
 Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
 
-Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes usage, session counts, and the next meeting’s display title and start time. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
+Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes your background choice, usage, session counts, and the next meeting’s display title and start time. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
 
 Anyone who can see the MiniToo can read the current image. Disconnecting the speaker or quitting Deskbit does not erase it.
 

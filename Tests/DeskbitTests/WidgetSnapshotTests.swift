@@ -39,6 +39,23 @@ import Testing
     #expect(snapshot.visible(at: now.addingTimeInterval(-120)).isEmpty)
 }
 
+@Test func widgetKeepsFixedBackgroundWithoutKeepingStaleData() throws {
+    let now = Date()
+    let board = Dashboard(agents: [Agent(id: "a", phase: .waiting, timestamp: now)], background: .sunset)
+    let snapshot = WidgetSnapshot(date: now, content: .init(dashboard: board, at: now))
+    let saved = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+    #expect(saved.visible(at: now).background == .sunset)
+    let clock = WidgetSnapshot.Content(background: .sunset)
+    #expect(saved.visible(at: now, clockOnly: true) == clock)
+    #expect(saved.visible(at: now.addingTimeInterval(900)) == clock)
+    #expect(clock.isEmpty)
+    let pinned = WidgetSnapshot(date: now, content: clock)
+    #expect(pinned.needsUpdate(.init(), at: now))
+    #expect(!pinned.needsUpdate(clock, at: now.addingTimeInterval(3600)))
+    let legacy = Data(#"{"date":0,"content":{"working":0,"waiting":0,"failed":0,"providers":[]}}"#.utf8)
+    #expect(try JSONDecoder().decode(WidgetSnapshot.self, from: legacy).content.background == nil)
+}
+
 @Test func widgetRefreshesOnlyOnChangeOrBeforeExpiry() {
     let now = Date()
     let snapshot = WidgetSnapshot(date: now, content: .init(working: 1))

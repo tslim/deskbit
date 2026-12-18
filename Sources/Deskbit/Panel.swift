@@ -262,7 +262,7 @@ struct Panel: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
         }
         GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Display mode")
                     Spacer()
@@ -272,6 +272,18 @@ struct Panel: View {
                     }.labelsHidden().fixedSize()
                 }
                 .help("Dashboard adds usage, agent activity and meetings to the clock and date.")
+                HStack {
+                    Text("Background")
+                    Spacer()
+                    Picker("Background", selection: $monitor.background) {
+                        Text("Automatic").tag(nil as Kinabalu?)
+                        Text("Sunrise").tag(Kinabalu.sunrise as Kinabalu?)
+                        Text("Day").tag(Kinabalu.day as Kinabalu?)
+                        Text("Sunset").tag(Kinabalu.sunset as Kinabalu?)
+                        Text("Night").tag(Kinabalu.night as Kinabalu?)
+                    }.labelsHidden().fixedSize()
+                }
+                .help("Automatic follows the sun in Kota Kinabalu. Choose a scene to keep it on the MiniToo and widgets.")
                 Divider()
                 Toggle(isOn: $monitor.animated) {
                     Text("Animate dashboard").frame(maxWidth: .infinity, alignment: .leading)

@@ -89,14 +89,14 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         send()
     }
 
-    func prepareForSleep(at time: Date, animated: Bool, completion: @escaping () -> Void) {
+    func prepareForSleep(background: Kinabalu, animated: Bool, completion: @escaping () -> Void) {
         guard !sleeping else { completion(); return }
         sleeping = true
         guard isLive else { completion(); return }
         allowSleep = completion
         guard peripheral?.state == .connected, writer != nil, live?.target != nil,
               !busy || transfer.awaitingReply,
-              let scene = Kinabalu.at(time).ambient(animated: animated) else {
+              let scene = background.ambient(animated: animated) else {
             finish("Live dashboard paused.", kind: .idle)
             return
         }

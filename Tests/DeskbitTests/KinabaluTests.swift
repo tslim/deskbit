@@ -18,6 +18,24 @@ import Testing
     }
 }
 
+@Test @MainActor func changingBackgroundUpdatesBothFramesWithinOneMinute() throws {
+    let now = try #require(Readings.date("2026-12-18T12:00:00+08:00"))
+    let live = LiveDashboard()
+    var board = Dashboard()
+    let automatic = try #require(live.frame(board, at: now, animated: true))
+    board.background = .day
+    #expect(live.frame(board, at: now, animated: true) == nil)
+    for scene in [Kinabalu.sunrise, .sunset, .night] {
+        board.background = scene
+        let frame = try #require(live.frame(board, at: now, animated: true))
+        #expect(frame.primary != automatic.primary)
+        #expect(frame.alternate != automatic.alternate)
+        #expect(live.frame(board, at: now, animated: true) == nil)
+    }
+    board.background = nil
+    #expect(live.frame(board, at: now, animated: true) == automatic)
+}
+
 @Test @MainActor func allFourLandscapesAnimateWithoutChangingTheData() throws {
     var skies = Set<Data>()
     var rows = Set<Data>()

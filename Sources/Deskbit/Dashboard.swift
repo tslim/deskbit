@@ -4,6 +4,11 @@ struct Dashboard {
     var providers: [Provider] = []
     var agents: [Agent] = []
     var meeting: MeetingSlot?
+    var background: Kinabalu?
+
+    func scene(at time: Date) -> Kinabalu {
+        background ?? .at(time)
+    }
 
     func activeProviders(at time: Date) -> [Provider] {
         providers.filter { provider in provider.reset.map { $0 > time } ?? true }
@@ -58,7 +63,7 @@ struct Dashboard {
 
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
         rect(0, 0, 160, 128, ground)
-        let sky = Kinabalu.at(previewTime)
+        let sky = scene(at: previewTime)
         let visible = activeProviders(at: previewTime).prefix(2)
         let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meeting == nil ? 0 : 1)
         _ = sky.draw(clock: true, alternate: alternate, rows: rows)

@@ -1,10 +1,15 @@
 import Foundation
 
-enum Kinabalu: String {
+enum Kinabalu: String, Codable, Sendable {
     case sunrise = "Kinabalu-sunrise"
     case day = "Kinabalu-day"
     case sunset = "Kinabalu"
     case night = "Kinabalu-night"
+
+    static var savedBackground: Kinabalu? {
+        get { UserDefaults.standard.string(forKey: "background").flatMap(Kinabalu.init(rawValue:)) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: "background") }
+    }
 
     // Approximate solar coordinates at the midpoint of the displayed minute, relative to J2000.
     static func at(_ time: Date) -> Self {

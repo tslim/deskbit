@@ -8,7 +8,7 @@ extension WidgetSnapshot.Content {
         self.init(providers: Array(dashboard.activeProviders(at: now).prefix(2)),
                   working: counts[.running, default: 0],
                   waiting: counts[.waiting, default: 0],
-                  failed: counts[.failed, default: 0])
+                  failed: counts[.failed, default: 0], background: dashboard.background)
         if let next = dashboard.meeting, next.start > now {
             meeting = .init(title: String(next.label.prefix(64)), start: next.start)
         }
