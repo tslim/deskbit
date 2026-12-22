@@ -11,6 +11,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var failed = 0
         var meeting: MeetingSlot?
         var background: Kinabalu?
+        var landscape: Landscape?
 
         var isEmpty: Bool {
             providers.isEmpty && working + waiting + failed == 0 && meeting == nil
@@ -22,7 +23,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     func visible(at time: Date, clockOnly: Bool = false) -> Content {
         guard !clockOnly, time >= date.addingTimeInterval(-60), time < date.addingTimeInterval(Self.lifetime) else {
-            return Content(background: content.background)
+            return Content(background: content.background, landscape: content.landscape)
         }
         var visible = content
         visible.providers.removeAll { $0.reset.map { $0 <= time } ?? false }

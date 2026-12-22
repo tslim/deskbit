@@ -36,6 +36,77 @@ import Testing
     #expect(live.frame(board, at: now, animated: true) == automatic)
 }
 
+@Test func landscapePreferenceDefaultsToKundasang() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    #expect(Landscape.saved(in: defaults) == .kundasang)
+    defaults.set(Kinabalu.sunset.rawValue, forKey: "background")
+    Landscape.tanjungAru.save(to: defaults)
+    #expect(Landscape.saved(in: defaults) == .tanjungAru)
+    #expect(defaults.string(forKey: "background") == Kinabalu.sunset.rawValue)
+    Landscape.kundasang.save(to: defaults)
+    #expect(Landscape.saved(in: defaults) == .kundasang)
+}
+
+@Test @MainActor func changingLandscapeRefreshesBothFramesAndSleep() throws {
+    let now = Date()
+    for phase in [Kinabalu.sunrise, .day, .sunset, .night] {
+        let live = LiveDashboard()
+        var board = Dashboard(background: phase)
+        let field = try #require(live.frame(board, at: now, animated: true))
+        let sleep = try #require(board.scene(at: now).ambient(animated: true))
+        board.landscape = .tanjungAru
+        let beach = try #require(live.frame(board, at: now, animated: true))
+        let beachSleep = try #require(board.scene(at: now).ambient(animated: true))
+        #expect(beach.primary != field.primary && beach.alternate != field.alternate)
+        #expect(beachSleep.primary != sleep.primary && beachSleep.alternate != sleep.alternate)
+        #expect(beachSleep.primary != beachSleep.alternate && beachSleep.primary != beach.primary)
+        #expect(live.frame(board, at: now, animated: true) == nil)
+    }
+}
+
+@Test(arguments: [Landscape.kundasang, .tanjungAru])
+@MainActor func rowsCropOnlyTheForeground(landscape: Landscape) throws {
+    let now = try #require(Readings.date("2026-12-16T12:11:00+08:00"))
+    for phase in [Kinabalu.sunrise, .day, .sunset, .night] {
+        for alternate in [false, true] {
+            var board = Dashboard(background: phase, landscape: landscape)
+            func pixels(_ board: Dashboard) throws -> Data {
+                try #require(Lossless.rgb(board.render(previewTime: now, alternate: alternate)))
+            }
+            let full = try pixels(board)
+            for rows in 1...4 {
+                switch rows {
+                case 1: board.providers = [Provider(id: "codex", percent: 39, reset: nil)]
+                case 2: board.providers.append(Provider(id: "claude", percent: 72, reset: nil))
+                case 3: board.agents = [Agent(id: "work", phase: .running, timestamp: now)]
+                default: board.meeting = MeetingSlot([Meeting(start: now.addingTimeInterval(600), title: "Review")], at: now)
+                }
+                let dashboard = try pixels(board)
+                // Exclude the five-pixel fade just above the data rows.
+                let unchanged = (128 - 20 * rows - 5) * 160 * 3
+                #expect(dashboard.starts(with: full.prefix(unchanged)), "\(phase), \(rows) rows, alternate: \(alternate)")
+            }
+        }
+    }
+}
+
+@Test @MainActor func kundasangDaySkyHasNoBoxAroundTheSun() throws {
+    let now = Date()
+    for alternate in [false, true] {
+        let board = Dashboard(background: .day)
+        let image = try #require(board.scene(at: now).ambientImage(alternate: alternate))
+        let pixels = try #require(Lossless.rgb(image))
+        // The first clear sky band runs above the sun and extends past both edges of its halo.
+        let row = pixels.dropFirst(160 * 3)
+        let sky = row.prefix(3)
+        for x in 70...130 {
+            #expect(row.dropFirst(x * 3).prefix(3) == sky)
+        }
+    }
+}
+
 @Test @MainActor func allFourLandscapesAnimateWithoutChangingTheData() throws {
     var skies = Set<Data>()
     var rows = Set<Data>()

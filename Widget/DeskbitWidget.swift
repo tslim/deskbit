@@ -61,7 +61,7 @@ struct DeskbitWidget: Widget {
                 .containerBackground(for: .widget) { DeskbitView.navy }
         }
         .configurationDisplayName("Deskbit")
-        .description("Mount Kinabalu, weekly AI usage, coding sessions and today’s meetings.")
+        .description("Kundasang or Tanjung Aru, weekly AI usage, coding sessions and today’s meetings.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

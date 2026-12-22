@@ -38,7 +38,7 @@ struct DeskbitApp: App {
                 async let events = Sources.calendar(CalendarSettings())
                 let panel = Dashboard(providers: await Sources.usage(), agents: Agents.local.read(),
                                       meeting: MeetingSlot(await events ?? [], at: Date()),
-                                      background: Kinabalu.savedBackground)
+                                      background: Kinabalu.savedBackground, landscape: .saved())
                 let url = URL(fileURLWithPath: args[2])
                 guard let png = panel.render(previewTime: Date()).representation(using: .png, properties: [:]),
                       (try? png.write(to: url, options: .withoutOverwriting)) != nil else {

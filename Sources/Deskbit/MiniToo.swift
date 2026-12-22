@@ -89,7 +89,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         send()
     }
 
-    func prepareForSleep(background: Kinabalu, animated: Bool, completion: @escaping () -> Void) {
+    func prepareForSleep(background: Scenery, animated: Bool, completion: @escaping () -> Void) {
         guard !sleeping else { completion(); return }
         sleeping = true
         guard isLive else { completion(); return }

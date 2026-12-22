@@ -2,13 +2,13 @@
 
 **A programmable desktop dashboard for the Divoom MiniToo.**
 
-See how much of your weekly AI quota you’ve used, which coding sessions need attention, and when your next meeting starts. Deskbit runs in the macOS menu bar and draws the dashboard over an animated view of Mount Kinabalu, Sabah.
+See how much of your weekly AI quota you’ve used, which coding sessions need attention, and when your next meeting starts. Deskbit runs in the macOS menu bar and draws the dashboard over an animated view of Kundasang or Tanjung Aru in Sabah.
 
 <img src="docs/previews/compatibility.png" width="449" alt="macOS 14+ target · Swift 6 tools · Tested on MiniToo firmware 2.4.0">
 
 | Dashboard | Clock and date | Mac asleep |
 | :---: | :---: | :---: |
-| ![Daytime dashboard with sample usage, agents and meeting](docs/previews/dashboard-day.gif) | ![Sunset clock and date](docs/previews/clock-sunset.gif) | ![Night landscape with village lights](docs/previews/sleep-night.gif) |
+| ![Daytime dashboard with sample usage, agents and meeting](docs/previews/dashboard-day.gif) | ![Tanjung Aru clock at sunset](docs/previews/tanjung-aru-clock-sunset.gif) | ![Night landscape with village lights](docs/previews/sleep-night.gif) |
 
 [Install Deskbit](#installation) · [Connect a MiniToo](#quick-start) · [Add a widget](#add-a-desktop-widget) · [Read the dashboard](#dashboard-guide) · [Set up integrations](#integrations) · [Troubleshooting](#troubleshooting)
 
@@ -29,14 +29,20 @@ When your Mac sleeps, Deskbit tries to show the landscape alone. This happens au
 
 **The last image can stay visible if Bluetooth disconnects before sleep.** If a meeting title is sensitive, switch to **Clock and date** and check the MiniToo before you leave.
 
-### Mount Kinabalu throughout the day
+### Two landscapes, four times of day
 
-In **Settings → Display → Background**, choose **Automatic** to follow the sun in Kota Kinabalu. Deskbit calculates the times offline. The sunrise and sunset scenes each last about 50 minutes. The exact times change throughout the year.
+In **Settings → Display → Landscape**, choose **Kundasang** for the pastures below Mount Kinabalu or **Tanjung Aru** for the beach. Kundasang is the default. Switching landscapes does not change your time-of-day setting.
+
+The MiniToo and widgets use the same artwork. As rows appear on the MiniToo, they cover the foreground without stretching the scene.
+
+Under **Time of day**, choose **Automatic** to follow the sun in Kota Kinabalu. Deskbit calculates the times offline. The sunrise and sunset scenes each last about 50 minutes. The exact times change throughout the year.
 
 Choose **Sunrise**, **Day**, **Sunset**, or **Night** to keep one scene on the menu preview, MiniToo, sleep display, and widgets. Deskbit remembers your choice. The clock always follows your Mac’s time zone.
 
 <details>
-<summary>Compare all 12 animated previews</summary>
+<summary>Compare both landscapes at sunrise, day, sunset and night</summary>
+
+**Kundasang**
 
 | Scene | Dashboard | Clock and date | Sleep |
 | --- | --- | --- | --- |
@@ -44,6 +50,15 @@ Choose **Sunrise**, **Day**, **Sunset**, or **Night** to keep one scene on the m
 | Day · 12:11 | ![Day dashboard](docs/previews/dashboard-day.gif) | ![Day clock](docs/previews/clock-day.gif) | ![Day sleep](docs/previews/sleep-day.gif) |
 | Sunset · 18:04 | ![Sunset dashboard](docs/previews/dashboard-sunset.gif) | ![Sunset clock](docs/previews/clock-sunset.gif) | ![Sunset sleep](docs/previews/sleep-sunset.gif) |
 | Night · 21:45 | ![Night dashboard](docs/previews/dashboard-night.gif) | ![Night clock](docs/previews/clock-night.gif) | ![Night sleep](docs/previews/sleep-night.gif) |
+
+**Tanjung Aru**
+
+| Scene | Dashboard | Clock and date | Sleep |
+| --- | --- | --- | --- |
+| Sunrise · 06:17 | ![Tanjung Aru Sunrise dashboard](docs/previews/tanjung-aru-dashboard-sunrise.gif) | ![Tanjung Aru Sunrise clock](docs/previews/tanjung-aru-clock-sunrise.gif) | ![Tanjung Aru Sunrise sleep](docs/previews/tanjung-aru-sleep-sunrise.gif) |
+| Day · 12:11 | ![Tanjung Aru Day dashboard](docs/previews/tanjung-aru-dashboard-day.gif) | ![Tanjung Aru Day clock](docs/previews/tanjung-aru-clock-day.gif) | ![Tanjung Aru Day sleep](docs/previews/tanjung-aru-sleep-day.gif) |
+| Sunset · 18:04 | ![Tanjung Aru Sunset dashboard](docs/previews/tanjung-aru-dashboard-sunset.gif) | ![Tanjung Aru Sunset clock](docs/previews/tanjung-aru-clock-sunset.gif) | ![Tanjung Aru Sunset sleep](docs/previews/tanjung-aru-sleep-sunset.gif) |
+| Night · 21:45 | ![Tanjung Aru Night dashboard](docs/previews/tanjung-aru-dashboard-night.gif) | ![Tanjung Aru Night clock](docs/previews/tanjung-aru-clock-night.gif) | ![Tanjung Aru Night sleep](docs/previews/tanjung-aru-sleep-night.gif) |
 
 The previews use sample data and local times in Kota Kinabalu on 16 December. The transition times change throughout the year.
 
@@ -56,6 +71,8 @@ The previews use sample data and local times in Kota Kinabalu on 16 December. Th
 - Optional: the CodexBar CLI for usage, `gog` for Google Calendar, and Pi or another coding agent for session status. The clock and landscape work without them.
 
 ## Installation
+
+If you are updating Deskbit, quit it first. Move the old app out of `~/Applications` before copying the new build so macOS does not merge old artwork into the signed app. Your settings are stored separately.
 
 From the repository root, run:
 
@@ -85,7 +102,7 @@ To check the connection without changing the screen, use **Find MiniToo** while 
 
 | Small | Medium | Large |
 | :---: | :---: | :---: |
-| <img src="docs/previews/widget-small.png" width="164" alt="Kinabalu clock and date"> | <img src="docs/previews/widget-medium.png" width="344" alt="Clock beside sample agent counts, weekly quotas and a meeting"> | <img src="docs/previews/widget-large.png" width="344" alt="Kinabalu panorama above labeled sessions, weekly usage bars, reset countdowns and the next meeting"> |
+| <img src="docs/previews/widget-small.png" width="164" alt="Kundasang clock and date"> | <img src="docs/previews/widget-medium.png" width="344" alt="Clock beside sample agent counts, weekly quotas and a meeting"> | <img src="docs/previews/widget-large.png" width="344" alt="Kundasang panorama above labeled sessions, weekly usage bars, reset countdowns and the next meeting"> |
 
 1. Open the installed copy of Deskbit.
 2. Right-click the desktop and choose **Edit Widgets**. To use Notification Center instead, click the date in the menu bar, then **Edit Widgets**.
@@ -93,7 +110,7 @@ To check the connection without changing the screen, use **Find MiniToo** while 
 
 All three sizes use the MiniToo dashboard’s pixel clock and date. The 24-hour time and the date use your Mac’s time zone.
 
-- **Small** shows the clock and date over Mount Kinabalu.
+- **Small** shows the clock and date over your selected landscape.
 - **Medium** puts weekly usage, reset countdowns, agent counts, and the current or next meeting beside the clock.
 - **Large** shows a full-width panorama above labeled agent counts, longer usage bars, and the current or next meeting. The landscape expands as rows disappear. Deskbit crops the artwork to fit without stretching it.
 
@@ -129,7 +146,7 @@ Click the gear to open Settings. Use the back arrow to return to the preview.
 
 | General | Display | Calendar |
 | :---: | :---: | :---: |
-| ![General: Launch at Login, Pi extension and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode, Background and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
+| ![General: Launch at Login, Pi extension and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode, Landscape, Time of day and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
 
 **Animate dashboard** controls both live views and the sleep landscape. Turn it off for a still image.
 
@@ -171,7 +188,7 @@ Local agent reports ──┘
 | Weekly usage | Every minute |
 | Google Calendar | Every five minutes |
 | Agent status | When a report changes or a tracked Pi process exits |
-| Landscape | At dawn, daylight, sunset and night in Kota Kinabalu when **Background** is **Automatic** |
+| Landscape | At dawn, daylight, sunset and night in Kota Kinabalu when **Time of day** is **Automatic** |
 | Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
 
 Deskbit skips duplicate images. A change to the battery level only updates the Mac preview header. It does not trigger a Bluetooth transfer.
@@ -182,7 +199,7 @@ Deskbit stores the display identifier and calendar settings on your Mac. It uses
 
 Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
 
-Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes your background choice, usage, session counts, and one calendar row with its display title, start time, and end time if available. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
+Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes your landscape and time-of-day settings, usage, session counts, and one calendar row with its display title, start time, and end time if available. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
 
 Anyone who can see the MiniToo can read the current image. Disconnecting the speaker or quitting Deskbit does not erase it.
 

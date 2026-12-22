@@ -8,7 +8,8 @@ extension WidgetSnapshot.Content {
         self.init(providers: Array(dashboard.activeProviders(at: now).prefix(2)),
                   working: counts[.running, default: 0],
                   waiting: counts[.waiting, default: 0],
-                  failed: counts[.failed, default: 0], background: dashboard.background)
+                  failed: counts[.failed, default: 0], background: dashboard.background,
+                  landscape: dashboard.landscape)
         if let slot = dashboard.meeting, slot.timeLabel(at: now) != nil {
             meeting = .init(title: String(slot.title.prefix(64)), start: slot.start, end: slot.end)
         }

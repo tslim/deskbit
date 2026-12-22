@@ -68,10 +68,10 @@ struct DeskbitView: View {
     }
 
     private func landscape(wide: Bool) -> some View {
-        let prefix = wide ? "Wide-" : "Compact-"
+        let scene = Scenery(landscape: content.landscape ?? .kundasang, phase: content.background ?? .at(date))
         return Color.clear
             .overlay(alignment: .top) {
-                art(prefix + (content.background ?? .at(date)).rawValue).scaledToFill()
+                art(scene.assetName).scaledToFill()
             }
             .clipped()
             .overlay {

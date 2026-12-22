@@ -25,8 +25,19 @@ struct RefreshSchedule {
 final class Monitor: ObservableObject {
     let link = MiniToo()
     private let widget = WidgetPublisher()
-    @Published private(set) var dashboard = Dashboard(background: Kinabalu.savedBackground)
-    var liveDashboard: Dashboard { clockOnly ? Dashboard(background: background) : dashboard }
+    @Published private(set) var dashboard = Dashboard(background: Kinabalu.savedBackground, landscape: .saved())
+    var liveDashboard: Dashboard {
+        clockOnly ? Dashboard(background: background, landscape: landscape) : dashboard
+    }
+
+    var landscape: Landscape {
+        get { dashboard.landscape }
+        set {
+            dashboard.landscape = newValue
+            newValue.save()
+            updateDisplays(at: Date())
+        }
+    }
 
     var background: Kinabalu? {
         get { dashboard.background }

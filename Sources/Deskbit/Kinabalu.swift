@@ -1,5 +1,26 @@
 import Foundation
 
+enum Landscape: String, Codable, Sendable {
+    case kundasang = "Kundasang"
+    case tanjungAru = "TanjungAru"
+
+    static func saved(in defaults: UserDefaults = .standard) -> Self {
+        defaults.string(forKey: "landscape").flatMap(Self.init(rawValue:)) ?? .kundasang
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: "landscape")
+    }
+}
+
+struct Scenery: Equatable, Sendable {
+    let landscape: Landscape
+    let phase: Kinabalu
+
+    var assetName: String { "\(landscape.rawValue)-\(phase)" }
+}
+
+// Keep the original raw values for saved time-of-day settings and older widget snapshots.
 enum Kinabalu: String, Codable, Sendable {
     case sunrise = "Kinabalu-sunrise"
     case day = "Kinabalu-day"

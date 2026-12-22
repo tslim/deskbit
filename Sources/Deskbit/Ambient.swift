@@ -1,31 +1,19 @@
 import AppKit
 
-extension Kinabalu {
-    @MainActor func draw(clock: Bool, alternate: Bool, rows: Int) -> Bool {
-        let stem = clock ? rawValue : "Ambient-\(self)"
-        let name = stem + (alternate ? "-alt" : "")
+extension Scenery {
+    @MainActor func draw(alternate: Bool, rows: Int) -> Bool {
+        guard (0...4).contains(rows) else { return false }
+        let height = 128 - 20 * rows
+        let name = assetName + (alternate ? "-alt" : "")
         guard let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Art"),
-              let image = NSImage(contentsOf: url), image.size == NSSize(width: 160, height: 128)
+              let image = NSImage(contentsOf: url), image.size.width >= 160, image.size.height >= 128
         else { return false }
 
-        func band(_ source: Range<Int>, into target: Range<Int>) {
-            image.draw(in: NSRect(x: 0, y: 128-target.upperBound, width: 160, height: target.count),
-                       from: NSRect(x: 0, y: 128-source.upperBound, width: 160, height: source.count),
-                       operation: .copy, fraction: 1)
-        }
-
-        // Keep the clock and sky at native resolution. Fit the ridge above the data rows.
-        let height = 128 - rows * 20
-        switch rows {
-        case 0, 1:
-            band(0..<height, into: 0..<height)
-        case 2:
-            band(0..<65, into: 0..<65)
-            band(72..<104, into: 65..<height)
-        default:
-            band(0..<33, into: 0..<33)
-            band(33..<68, into: 33..<height)
-        }
+        // The MiniToo takes the bottom center of the panorama. Rows cover the foreground.
+        let left = floor((image.size.width - 160) / 2)
+        image.draw(in: NSRect(x: 0, y: 128-height, width: 160, height: height),
+                   from: NSRect(x: left, y: CGFloat(128-height), width: 160, height: CGFloat(height)),
+                   operation: .copy, fraction: 1)
         if rows > 0 {
             for y in 0..<5 {
                 NSColor(srgbRed: 24/255, green: 25/255, blue: 52/255, alpha: CGFloat(y)/5).setFill()
@@ -42,7 +30,7 @@ extension Kinabalu {
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = context
         context.imageInterpolation = .none
-        guard draw(clock: false, alternate: alternate, rows: 0) else { return nil }
+        guard draw(alternate: alternate, rows: 0) else { return nil }
         return canvas
     }
 

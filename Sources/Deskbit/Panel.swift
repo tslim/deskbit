@@ -262,7 +262,7 @@ struct Panel: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
         }
         GroupBox {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Display mode")
                     Spacer()
@@ -273,9 +273,17 @@ struct Panel: View {
                 }
                 .help("Dashboard adds usage, agent activity and meetings to the clock and date.")
                 HStack {
-                    Text("Background")
+                    Text("Landscape")
                     Spacer()
-                    Picker("Background", selection: $monitor.background) {
+                    Picker("Landscape", selection: $monitor.landscape) {
+                        Text("Kundasang").tag(Landscape.kundasang)
+                        Text("Tanjung Aru").tag(Landscape.tanjungAru)
+                    }.labelsHidden().fixedSize()
+                }
+                HStack {
+                    Text("Time of day")
+                    Spacer()
+                    Picker("Time of day", selection: $monitor.background) {
                         Text("Automatic").tag(nil as Kinabalu?)
                         Text("Sunrise").tag(Kinabalu.sunrise as Kinabalu?)
                         Text("Day").tag(Kinabalu.day as Kinabalu?)
@@ -290,7 +298,7 @@ struct Panel: View {
                 }.toggleStyle(.switch)
             }.padding(5)
         }
-        Label("When your Mac sleeps, Deskbit tries to show only the landscape.", systemImage: "moon")
+        Label("On sleep, Deskbit tries to show only the landscape.", systemImage: "moon")
             .font(.caption).foregroundStyle(.secondary)
     }
 

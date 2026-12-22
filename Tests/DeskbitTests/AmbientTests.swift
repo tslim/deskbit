@@ -7,7 +7,7 @@ import Testing
     var distinct = Set<Data>()
     for (time, name) in samples {
         let now = try #require(Readings.date("2026-12-16T" + time + ":00+08:00"))
-        let scene = Kinabalu.at(now)
+        let scene = Dashboard().scene(at: now)
         let frame = try #require(scene.ambient(animated: true))
         let second = try #require(frame.alternate)
         #expect(frame.primary != second)
@@ -15,7 +15,7 @@ import Testing
         #expect(scene.ambient(animated: false)?.primary == frame.primary)
         #expect(scene.ambient(animated: false)?.alternate == nil)
         var raw = [Data]()
-        #expect(String(describing: scene) == name)
+        #expect(String(describing: scene.phase) == name)
         for (alternate, data) in [(false, frame.primary), (true, second)] {
             let expected = try #require(scene.ambientImage(alternate: alternate))
             #expect(expected.pixelsWide == 160 && expected.pixelsHigh == 128)
@@ -43,7 +43,7 @@ import Testing
         meeting: MeetingSlot([Meeting(start: now.addingTimeInterval(120), title: "Review")], at: now))
     let dashboard = try #require(session.frame(board, at: now, animated: true))
     let clock = try #require(session.frame(Dashboard(), at: now, animated: true))
-    let landscape = try #require(Kinabalu.at(now).ambient(animated: true))
+    let landscape = try #require(Dashboard().scene(at: now).ambient(animated: true))
     #expect(clock != dashboard && clock != landscape && dashboard != landscape)
     #expect(session.frame(Dashboard(), at: now, animated: true) == nil)
     session.disconnected(at: now)
@@ -59,7 +59,7 @@ import Testing
 @Test @MainActor func sleepWithoutLiveDoesNotStartBluetooth() {
     let link = MiniToo()
     var acknowledgements = 0
-    link.prepareForSleep(background: .sunset, animated: true) { acknowledgements += 1 }
+    link.prepareForSleep(background: Scenery(landscape: .kundasang, phase: .sunset), animated: true) { acknowledgements += 1 }
     #expect(acknowledgements == 1)
     link.start(.live)
     #expect(!link.isLive && !link.busy)

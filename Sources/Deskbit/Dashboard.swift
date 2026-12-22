@@ -5,9 +5,10 @@ struct Dashboard {
     var agents: [Agent] = []
     var meeting: MeetingSlot?
     var background: Kinabalu?
+    var landscape: Landscape = .kundasang
 
-    func scene(at time: Date) -> Kinabalu {
-        background ?? .at(time)
+    func scene(at time: Date) -> Scenery {
+        Scenery(landscape: landscape, phase: background ?? .at(time))
     }
 
     func activeProviders(at time: Date) -> [Provider] {
@@ -67,7 +68,7 @@ struct Dashboard {
         let visible = activeProviders(at: previewTime).prefix(2)
         let meetingTime = meeting?.timeLabel(at: previewTime)
         let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meetingTime == nil ? 0 : 1)
-        _ = sky.draw(clock: true, alternate: alternate, rows: rows)
+        _ = sky.draw(alternate: alternate, rows: rows)
 
         let calendar = Calendar(identifier: .gregorian)
         let hour = calendar.component(.hour, from: previewTime)
