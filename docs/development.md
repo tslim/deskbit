@@ -29,7 +29,7 @@ Check that the path points to the installed app. In **Edit Widgets**, add all th
 
 All three sizes use [Deskbit Pixel](../Widget/Fonts/DeskbitPixel.ttf), a font made from the dashboard’s 5 × 7 glyphs. Check that the date and clock align at the top. The large widget uses [wider scenes](../Widget/Art/Wide-Kinabalu-day.png) with the same pixel scale on both axes. Check the daytime scene with and without data rows. The sun must stay round as the landscape expands.
 
-The menu bar app publishes a snapshot when the display data or background choice changes. It renews unchanged data rows every ten minutes. After 15 minutes, the widgets drop stale rows but keep the selected background. The small widget uses only the background choice. The extension has a read-only sandbox exception for that file, not the agent directory. It runs no external commands. On macOS 15 and later, the system advances the clock. On macOS 14, the clock uses one-minute timeline entries.
+The menu bar app publishes a snapshot when the display data or background choice changes. It renews unchanged data rows every ten minutes. After 15 minutes, the widgets drop stale rows but keep the selected background. The small widget uses only the background choice. The extension has a read-only sandbox exception for that file, not the agent directory. It runs no external commands. The widget calculates meeting countdowns from the snapshot, even when no usage rows are visible. On macOS 15 and later, the system advances the clock. On macOS 14, the clock uses one-minute timeline entries.
 
 ## Command-line reference
 

@@ -9,8 +9,8 @@ extension WidgetSnapshot.Content {
                   working: counts[.running, default: 0],
                   waiting: counts[.waiting, default: 0],
                   failed: counts[.failed, default: 0], background: dashboard.background)
-        if let next = dashboard.meeting, next.start > now {
-            meeting = .init(title: String(next.label.prefix(64)), start: next.start)
+        if let slot = dashboard.meeting, slot.timeLabel(at: now) != nil {
+            meeting = .init(title: String(slot.title.prefix(64)), start: slot.start, end: slot.end)
         }
     }
 }

@@ -16,7 +16,7 @@ See how much of your weekly AI quota you’ve used, which coding sessions need a
 
 - Track weekly Codex and Claude usage and the time until each limit resets.
 - Monitor multiple coding sessions. The menu bar shows how many need your attention.
-- See today’s next Google Calendar meeting and its start time in 24-hour format.
+- See when your next meeting starts and how much time is left in your current meeting.
 - Add a clock or dashboard to your Mac desktop or Notification Center. No speaker is necessary.
 - Play music on the MiniToo while Deskbit updates its 160 × 128 display.
 - Preview the dashboard on your Mac or [export a PNG](docs/development.md#export-a-dashboard) without a MiniToo.
@@ -94,8 +94,8 @@ To check the connection without changing the screen, use **Find MiniToo** while 
 All three sizes use the MiniToo dashboard’s pixel clock and date. The 24-hour time and the date use your Mac’s time zone.
 
 - **Small** shows the clock and date over Mount Kinabalu.
-- **Medium** puts weekly usage, reset countdowns, agent counts, and the next meeting beside the clock.
-- **Large** shows a full-width panorama above labeled agent counts, longer usage bars, and the next meeting. The landscape expands as rows disappear. Deskbit crops the artwork to fit without stretching it.
+- **Medium** puts weekly usage, reset countdowns, agent counts, and the current or next meeting beside the clock.
+- **Large** shows a full-width panorama above labeled agent counts, longer usage bars, and the current or next meeting. The landscape expands as rows disappear. Deskbit crops the artwork to fit without stretching it.
 
 Choose **Dashboard** in **Settings → Display → Display mode** to show data on the medium and large widgets. **Clock and date** hides the rows on both. **Live updates** controls the MiniToo only.
 
@@ -107,7 +107,9 @@ Keep Deskbit running for fresh data. macOS schedules widget updates, so the widg
 
 - **Usage:** Blue is Codex. Orange is Claude. Each eight-segment bar shows the percentage **used**, not the amount left. The countdown belongs to that same weekly limit. If the provider gives no reset time, only the bar and percentage appear.
 - **Agent activity:** The terminal icon means **Working**. A speech bubble means **Waiting**. A red triangle means **Failed**. Check the session, then click **Dismiss** in Deskbit to clear the failure.
-- **Calendar:** Long titles end with an ellipsis. If two meetings start at the same time, you see `2 events` instead of a title.
+- **Calendar:** The row shows the start time in 24-hour format. At 15 minutes before the meeting, it switches to a countdown. During the meeting, the time left appears in green.
+
+![A 14:00 meeting shown at 13:00 as 14:00, at 13:45 as in 15m, and at 14:00 as 30m left](docs/previews/meeting.png)
 
 The menu bar icon shows `D` when idle and `>_` with the session count while agents work. If any sessions are waiting or failed, `!` and the number of those sessions take priority.
 
@@ -143,7 +145,9 @@ Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to 
 2. Open **Settings → Calendar** and enter that email address. If Deskbit suggests an account, confirm it before the first request.
 3. Leave **Calendar ID** blank or use `primary` for your own calendar. For a shared calendar, paste its ID. Click **Save calendar**.
 
-Deskbit shows only meetings that start later today in your Mac’s time zone. The row disappears when the last meeting starts. Deskbit skips cancelled, declined, and all-day events. To stop calendar checks, clear **Google account** and save.
+Deskbit shows meetings in progress first. Otherwise, it shows the next meeting today in your Mac’s time zone. After the last meeting ends, the row disappears. Deskbit skips cancelled, declined, and all-day events.
+
+If two meetings start together or overlap, the row shows `2 events`. During the overlap, the countdown runs until the first meeting ends. Without a confirmed end time, a meeting disappears when it starts. To stop calendar checks, clear **Google account** and save.
 
 ### Pi and other coding agents
 
@@ -178,7 +182,7 @@ Deskbit stores the display identifier and calendar settings on your Mac. It uses
 
 Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
 
-Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes your background choice, usage, session counts, and the next meeting’s display title and start time. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
+Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes your background choice, usage, session counts, and one calendar row with its display title, start time, and end time if available. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
 
 Anyone who can see the MiniToo can read the current image. Disconnecting the speaker or quitting Deskbit does not erase it.
 
@@ -191,7 +195,7 @@ Anyone who can see the MiniToo can read the current image. Disconnecting the spe
 | Bluetooth permission prompt after an update | A local rebuild can change the app’s signature. Click **Allow** or enable Deskbit in **System Settings → Privacy & Security → Bluetooth**. |
 | You want to switch displays | Turn **Live updates** off. Keep only the new MiniToo in range, then turn it on again. |
 | Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. |
-| Meetings are missing | Check that a meeting starts later today. Then check the account’s Calendar permission in `gog` and the calendar ID. |
+| Meetings are missing | Check that a meeting is in progress or starts later today. Then check the account’s Calendar permission in `gog` and the calendar ID. |
 | Pi status is missing | Check **General → Pi extension** and run `/reload`. If you see **Existing file**, [check the installed extension](docs/development.md#manage-the-pi-extension). |
 
 ## Development

@@ -9,7 +9,7 @@ import Testing
         Agent(id: "private-id", phase: $0, timestamp: now, pid: 12345)
     }
     let meeting = MeetingSlot([Meeting(start: start, title: "private-meeting"),
-                               Meeting(start: start, title: "other-meeting")], after: now)
+                               Meeting(start: start, title: "other-meeting")], at: now)
     let dashboard = Dashboard(agents: agents, meeting: meeting)
     let snapshot = WidgetSnapshot(date: now, content: .init(dashboard: dashboard, at: now))
     #expect(snapshot.content.working == 2)
@@ -25,7 +25,7 @@ import Testing
 @Test func widgetHidesTomorrowFromAnOlderSnapshot() {
     let midnight = Calendar.current.startOfDay(for: Date())
     let now = midnight.addingTimeInterval(-60)
-    let meeting = WidgetSnapshot.Appointment(title: "Tomorrow", start: midnight.addingTimeInterval(60))
+    let meeting = MeetingSlot(title: "Tomorrow", start: midnight.addingTimeInterval(60))
     let snapshot = WidgetSnapshot(date: now, content: .init(working: 1, meeting: meeting))
     #expect(snapshot.visible(at: now).meeting == nil)
     #expect(snapshot.visible(at: now).working == 1)
@@ -36,7 +36,7 @@ import Testing
     let now = Calendar.current.startOfDay(for: Date())
     let expired = Provider(id: "codex", percent: 50, reset: now)
     let live = Provider(id: "claude", percent: 20, reset: now.addingTimeInterval(65))
-    let meeting = MeetingSlot([Meeting(start: now.addingTimeInterval(30), title: "Team sync")], after: now)
+    let meeting = MeetingSlot([Meeting(start: now.addingTimeInterval(30), title: "Team sync")], at: now)
     let dashboard = Dashboard(providers: [expired, live], agents: [Agent(id: "a", phase: .waiting, timestamp: now)],
                               meeting: meeting)
     let snapshot = WidgetSnapshot(date: now, content: .init(dashboard: dashboard, at: now))
@@ -47,6 +47,21 @@ import Testing
     #expect(snapshot.visible(at: now.addingTimeInterval(899)).waiting == 1)
     #expect(snapshot.visible(at: now.addingTimeInterval(900)).isEmpty)
     #expect(snapshot.visible(at: now.addingTimeInterval(-120)).isEmpty)
+}
+
+@Test func widgetMeetingAdvancesWithoutAnotherCalendarFetch() throws {
+    let now = Calendar.current.startOfDay(for: Date())
+    let start = now.addingTimeInterval(180)
+    let end = start.addingTimeInterval(300)
+    let event = Meeting(start: start, title: "Review", end: end)
+    let board = Dashboard(meeting: MeetingSlot([event], at: now))
+    let snapshot = WidgetSnapshot(date: now, content: .init(dashboard: board, at: now))
+    let saved = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+    #expect(saved.visible(at: now).meeting?.timeLabel(at: now) == "in 3m")
+    #expect(saved.visible(at: start).meeting?.timeLabel(at: start) == "5m left")
+    #expect(saved.visible(at: end).isEmpty)
+    #expect(WidgetSnapshot.Content(dashboard: board, at: start).meeting?.end == end)
+    #expect(WidgetSnapshot.Content(dashboard: board, at: end).isEmpty)
 }
 
 @Test func widgetKeepsFixedBackgroundWithoutKeepingStaleData() throws {

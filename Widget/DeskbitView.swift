@@ -127,11 +127,12 @@ struct DeskbitView: View {
                     }
                 }
             }
-            if let meeting = content.meeting {
+            if let meeting = content.meeting, let label = meeting.timeLabel(at: date) {
                 HStack(spacing: 5) {
                     Text(meeting.title).foregroundStyle(peach).privacySensitive()
                     Spacer(minLength: 0)
-                    Text(time(meeting.start)).fixedSize()
+                    Text(label).fixedSize()
+                        .foregroundStyle(meeting.start <= date ? Color(red: 119/255, green: 235/255, blue: 197/255) : cream)
                 }
             }
         }

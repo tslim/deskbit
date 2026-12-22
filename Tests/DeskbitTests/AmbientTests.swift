@@ -40,7 +40,7 @@ import Testing
         providers: [Provider(id: "codex", percent: 33, reset: now.addingTimeInterval(84 * 3600)),
                     Provider(id: "claude", percent: 20, reset: now.addingTimeInterval(45 * 60))],
         agents: [Agent(id: "work", phase: .running, timestamp: now)],
-        meeting: MeetingSlot([Meeting(start: now.addingTimeInterval(120), title: "Review")], after: now))
+        meeting: MeetingSlot([Meeting(start: now.addingTimeInterval(120), title: "Review")], at: now))
     let dashboard = try #require(session.frame(board, at: now, animated: true))
     let clock = try #require(session.frame(Dashboard(), at: now, animated: true))
     let landscape = try #require(Kinabalu.at(now).ambient(animated: true))

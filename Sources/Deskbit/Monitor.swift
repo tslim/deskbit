@@ -95,7 +95,7 @@ final class Monitor: ObservableObject {
             if agents != dashboard.agents { dashboard.agents = agents }
             lastScan = now
         }
-        let next = MeetingSlot(meetings, after: now)
+        let next = MeetingSlot(meetings, at: now)
         if dashboard.meeting != next { dashboard.meeting = next }
         updateDisplays(at: now)
         if let scope = schedule.next(at: now) { refresh(scope) }

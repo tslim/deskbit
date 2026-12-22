@@ -9,17 +9,12 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var working = 0
         var waiting = 0
         var failed = 0
-        var meeting: Appointment?
+        var meeting: MeetingSlot?
         var background: Kinabalu?
 
         var isEmpty: Bool {
             providers.isEmpty && working + waiting + failed == 0 && meeting == nil
         }
-    }
-
-    struct Appointment: Codable, Equatable, Sendable {
-        let title: String
-        let start: Date
     }
 
     let date: Date
@@ -31,9 +26,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         }
         var visible = content
         visible.providers.removeAll { $0.reset.map { $0 <= time } ?? false }
-        if let start = visible.meeting?.start, start <= time || !Calendar.current.isDate(start, inSameDayAs: time) {
-            visible.meeting = nil
-        }
+        if visible.meeting?.timeLabel(at: time) == nil { visible.meeting = nil }
         return visible
     }
 

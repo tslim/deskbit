@@ -85,11 +85,26 @@ import Testing
     #expect(live.frame(dashboard, at: now) != nil)
     let start = now.addingTimeInterval(3600)
     for title in ["Design", "Review"] {
-        dashboard.meeting = MeetingSlot([Meeting(start: start, title: title)], after: now)
+        dashboard.meeting = MeetingSlot([Meeting(start: start, title: title)], at: now)
         #expect(live.frame(dashboard, at: now) != nil)
     }
     dashboard.meeting = nil
     #expect(live.frame(dashboard, at: now) != nil)
+}
+
+@Test @MainActor func meetingTransitionsWithinOneClockMinute() throws {
+    let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(36000)
+    let start = now.addingTimeInterval(20)
+    let end = now.addingTimeInterval(50)
+    let live = LiveDashboard()
+    let board = Dashboard(meeting: MeetingSlot(title: "Review", start: start, end: end))
+    let soon = try #require(live.frame(board, at: now))
+    #expect(live.frame(board, at: start.addingTimeInterval(-1)) == nil)
+    let active = try #require(live.frame(board, at: start))
+    #expect(active != soon)
+    #expect(live.frame(board, at: end.addingTimeInterval(-1)) == nil)
+    let finished = try #require(live.frame(board, at: end))
+    #expect(finished.primary == Dashboard().lossless(clock: end))
 }
 
 @Test @MainActor func agentWatcherSeesAtomicUpdatesAndDismissal() async throws {

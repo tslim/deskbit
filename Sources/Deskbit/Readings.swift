@@ -19,28 +19,51 @@ struct Provider: Codable, Equatable, Sendable {
 struct Meeting: Equatable {
     let start: Date
     let title: String
+    var end: Date?
 }
 
-struct MeetingSlot: Equatable {
+struct MeetingSlot: Codable, Equatable, Sendable {
+    let title: String
     let start: Date
-    let titles: [String]
-
-    init?(_ meetings: [Meeting], after now: Date) {
-        guard let next = meetings.lazy.map(\.start).filter({ $0 > now }).min(),
-              Calendar.current.isDate(next, inSameDayAs: now) else { return nil }
-        start = next
-        titles = meetings.filter { $0.start == next }.map { meeting in
-            let title = meeting.title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            return title.isEmpty ? "Meeting" : title
-        }
-    }
+    var end: Date?
 
     var startTime: String {
         let calendar = Calendar(identifier: .gregorian)
         return String(format: "%02d:%02d", calendar.component(.hour, from: start), calendar.component(.minute, from: start))
     }
 
-    var label: String { titles.count == 1 ? titles[0] : "\(titles.count) events" }
+    func timeLabel(at now: Date) -> String? {
+        if start > now {
+            guard Calendar.current.isDate(start, inSameDayAs: now) else { return nil }
+            let seconds = start.timeIntervalSince(now)
+            return seconds > 15 * 60 ? startTime : "in \(Int(ceil(seconds / 60)))m"
+        }
+        guard let end, end > now else { return nil }
+        let minutes = Int(ceil(end.timeIntervalSince(now) / 60))
+        if minutes < 60 { return "\(minutes)m left" }
+        let remainder = minutes % 60
+        return remainder == 0 ? "\(minutes / 60)h left" : "\(minutes / 60)h \(remainder)m left"
+    }
+}
+
+extension MeetingSlot {
+    init?(_ meetings: [Meeting], at now: Date) {
+        var group = meetings.filter { $0.start <= now && ($0.end ?? $0.start) > now }
+        if group.isEmpty {
+            guard let next = meetings.lazy.map(\.start).filter({ $0 > now }).min(),
+                  Calendar.current.isDate(next, inSameDayAs: now) else { return nil }
+            group = meetings.filter { $0.start == next }
+        }
+        guard let first = group.min(by: { $0.start < $1.start }) else { return nil }
+        if group.count > 1 {
+            title = "\(group.count) events"
+        } else {
+            let name = first.title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            title = name.isEmpty ? "Meeting" : name
+        }
+        start = first.start
+        end = group.compactMap(\.end).min()
+    }
 }
 
 enum Readings {
@@ -94,14 +117,15 @@ enum Readings {
 
     private struct Events: Decodable {
         struct Event: Decodable {
-            struct Start: Decodable { let dateTime: String? }
+            struct EventTime: Decodable { let dateTime: String? }
             struct Guest: Decodable {
                 let isMe: Bool?
                 let responseStatus: String?
                 enum CodingKeys: String, CodingKey { case isMe = "self", responseStatus }
             }
             let status, summary, eventType: String?
-            let start: Start?
+            let start, end: EventTime?
+            let endTimeUnspecified: Bool?
             let attendees: [Guest]?
         }
         let events: [Event]
@@ -112,8 +136,10 @@ enum Readings {
         return list.events.compactMap { event -> Meeting? in
             guard event.status != "cancelled", event.eventType == nil || event.eventType == "default",
                   event.attendees?.contains(where: { $0.isMe == true && $0.responseStatus == "declined" }) != true,
-                  let start = date(event.start?.dateTime), start > now else { return nil }
-            return Meeting(start: start, title: event.summary ?? "Meeting")
+                  let start = date(event.start?.dateTime) else { return nil }
+            let end = event.endTimeUnspecified == true ? nil : date(event.end?.dateTime)
+            guard (end ?? start) > now else { return nil }
+            return Meeting(start: start, title: event.summary ?? "Meeting", end: end)
         }.sorted { $0.start < $1.start }
     }
 }

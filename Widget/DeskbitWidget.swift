@@ -44,6 +44,7 @@ struct DeskbitTimeline: TimelineProvider {
             let content = snapshot?.visible(at: date, clockOnly: clockOnly) ?? .init()
             // On macOS 15 and later the system advances the clock without new entries.
             if #available(macOS 15, *), let last = entries.last, last.content == content,
+               content.meeting?.timeLabel(at: last.date) == content.meeting?.timeLabel(at: date),
                content.providers.isEmpty, content.background != nil || Kinabalu.at(last.date) == Kinabalu.at(date),
                Calendar.current.isDate(last.date, inSameDayAs: date) { continue }
             entries.append(DeskbitEntry(date: date, content: content))
@@ -60,7 +61,7 @@ struct DeskbitWidget: Widget {
                 .containerBackground(for: .widget) { DeskbitView.navy }
         }
         .configurationDisplayName("Deskbit")
-        .description("Mount Kinabalu, weekly AI usage, coding sessions and your next meeting.")
+        .description("Mount Kinabalu, weekly AI usage, coding sessions and today’s meetings.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

@@ -65,7 +65,8 @@ struct Dashboard {
         rect(0, 0, 160, 128, ground)
         let sky = scene(at: previewTime)
         let visible = activeProviders(at: previewTime).prefix(2)
-        let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meeting == nil ? 0 : 1)
+        let meetingTime = meeting?.timeLabel(at: previewTime)
+        let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meetingTime == nil ? 0 : 1)
         _ = sky.draw(clock: true, alternate: alternate, rows: rows)
 
         let calendar = Calendar(identifier: .gregorian)
@@ -114,17 +115,16 @@ struct Dashboard {
         glyph(digits[day % 10], x: 149, y: 6, scale: 1)
 
         var y = 117
-        if let meeting {
-            let time = meeting.startTime
+        if let meeting, let time = meetingTime {
             let font = NSFont.systemFont(ofSize: 12, weight: .bold)
             let timeWidth = ceil((time as NSString).size(withAttributes: [.font: font]).width)
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = .byTruncatingTail
             let frame = NSRect(x: 8, y: CGFloat(128-y-8), width: max(0, 153 - timeWidth - 8 - 6), height: 16)
-            (meeting.label as NSString).draw(in: frame, withAttributes: [
+            (meeting.title as NSString).draw(in: frame, withAttributes: [
                 .font: font, .foregroundColor: color(peach), .paragraphStyle: style
             ])
-            text(time, 153, y, 12, cream, right: true)
+            text(time, 153, y, 12, meeting.start <= previewTime ? 0x77ebc5 : cream, right: true)
             y -= 21
         }
         let usage = visible.map {

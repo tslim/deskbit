@@ -34,6 +34,7 @@ final class LiveDashboard {
         let agents: [Phase: Int]
         let providers: [Provider]
         let meeting: MeetingSlot?
+        let meetingTime: String?
     }
 
     private var lastFrame: FrameKey?
@@ -60,7 +61,8 @@ final class LiveDashboard {
         let localSeconds = Int(now.timeIntervalSince1970) + TimeZone.current.secondsFromGMT(for: now)
         let key = FrameKey(animated: animated, minute: localSeconds / 60,
                            background: dashboard.background, agents: dashboard.agentCounts,
-                           providers: dashboard.activeProviders(at: now), meeting: dashboard.meeting)
+                           providers: dashboard.activeProviders(at: now), meeting: dashboard.meeting,
+                           meetingTime: dashboard.meeting?.timeLabel(at: now))
         guard key != lastFrame, let primary = dashboard.lossless(clock: now) else { return nil }
         let alternate = animated ? dashboard.lossless(clock: now, alternate: true) : nil
         guard !animated || alternate != nil else { return nil }

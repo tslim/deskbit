@@ -146,6 +146,21 @@ private func read(_ rows: [String]) -> [Provider] {
     #expect(Readings.meetings(Data(), now: now) == nil)
 }
 
+@Test func calendarRefreshKeepsOnlyUnfinishedTimedMeetings() throws {
+    let input = """
+    {"events":[
+      {"start":{"dateTime":"2026-12-16T08:00:00Z"},"end":{"dateTime":"2026-12-16T08:30:00Z"}},
+      {"start":{"dateTime":"2026-12-16T08:00:00Z"},"end":{"dateTime":"2026-12-16T08:45:00Z"},"summary":"Review"},
+      {"start":{"dateTime":"2026-12-16T08:00:00Z"},"end":{"dateTime":"2026-12-16T09:00:00Z"},"endTimeUnspecified":true},
+      {"start":{"dateTime":"2026-12-16T08:20:00Z"},"end":{"dateTime":"2026-12-16T08:50:00Z"},"status":"cancelled"},
+      {"start":{"dateTime":"2026-12-16T08:20:00Z"},"end":{"dateTime":"2026-12-16T08:50:00Z"},"attendees":[{"self":true,"responseStatus":"declined"}]},
+      {"start":{"date":"2026-12-16"},"end":{"date":"2026-12-17"}}]}
+    """
+    let events = try #require(Readings.meetings(Data(input.utf8), now: now))
+    #expect(events.map(\.title) == ["Review"])
+    #expect(MeetingSlot(events, at: now)?.timeLabel(at: now) == "15m left")
+}
+
 @Test func agentsHaveOneStateAndCanBeCleared() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let agents = Agents(directory: folder)
@@ -209,9 +224,37 @@ private func read(_ rows: [String]) -> [Provider] {
     for (hour, minute, expected) in [(0, 0, "00:00"), (9, 5, "09:05"), (12, 0, "12:00"), (18, 30, "18:30")] {
         let parts = DateComponents(year: 2026, month: 12, day: 16, hour: hour, minute: minute, second: 1)
         let start = try #require(calendar.date(from: parts))
-        let slot = try #require(MeetingSlot([Meeting(start: start, title: "Sync")], after: start.addingTimeInterval(-1)))
+        let slot = try #require(MeetingSlot([Meeting(start: start, title: "Sync")], at: start.addingTimeInterval(-1)))
         #expect(slot.startTime == expected)
     }
+}
+
+@Test func calendarRowCountsDownAndShowsTimeLeft() throws {
+    let start = try #require(Calendar.current.date(bySettingHour: 14, minute: 0, second: 0, of: now))
+    let slot = MeetingSlot(title: "Review", start: start, end: start.addingTimeInterval(3900))
+    for (seconds, expected) in [(-901, "14:00"), (-900, "in 15m"), (-60, "in 1m"), (-1, "in 1m"),
+                                (0, "1h 5m left"), (300, "1h left"), (2100, "30m left"), (3899, "1m left")] {
+        #expect(slot.timeLabel(at: start.addingTimeInterval(Double(seconds))) == expected)
+    }
+    #expect(slot.timeLabel(at: start.addingTimeInterval(3900)) == nil)
+}
+
+@Test func activeMeetingsTakePriorityAndHandOffAtTheirEnd() throws {
+    let start = Calendar.current.startOfDay(for: now).addingTimeInterval(36000)
+    func event(_ name: String, _ offset: Int, _ length: Int) -> Meeting {
+        Meeting(start: start.addingTimeInterval(Double(offset * 60)), title: name,
+                end: start.addingTimeInterval(Double((offset + length) * 60)))
+    }
+    let events = [event("Next", 30, 10), event("Overlap", 10, 5), event("Review", 0, 30)]
+    func slot(_ minute: Int) -> MeetingSlot? {
+        MeetingSlot(events, at: start.addingTimeInterval(Double(minute * 60)))
+    }
+    #expect(slot(0)?.title == "Review")
+    #expect(slot(10)?.title == "2 events")
+    #expect(slot(10)?.timeLabel(at: start.addingTimeInterval(600)) == "5m left")
+    #expect(slot(15)?.title == "Review")
+    #expect(slot(30)?.title == "Next")
+    #expect(slot(40) == nil)
 }
 
 @Test func meetingRowStopsAtLocalMidnight() throws {
@@ -223,9 +266,9 @@ private func read(_ rows: [String]) -> [Provider] {
         Meeting(start: midnight, title: "Midnight"),
         Meeting(start: last, title: "Last today")
     ]
-    #expect(MeetingSlot(events, after: last.addingTimeInterval(-1))?.label == "Last today")
-    #expect(MeetingSlot(events, after: last) == nil)
-    #expect(MeetingSlot(events, after: midnight)?.label == "Next day")
+    #expect(MeetingSlot(events, at: last.addingTimeInterval(-1))?.title == "Last today")
+    #expect(MeetingSlot(events, at: last) == nil)
+    #expect(MeetingSlot(events, at: midnight)?.title == "Next day")
 }
 
 @Test func onlyMeetingsAtTheNextStartTimeAreCounted() throws {
@@ -236,18 +279,18 @@ private func read(_ rows: [String]) -> [Provider] {
         Meeting(start: now, title: "Already started"),
         Meeting(start: first, title: "Team sync")
     ]
-    let slot = try #require(MeetingSlot(events, after: now))
-    #expect(slot.label == "2 events")
-    #expect(slot.titles == ["Design", "Team sync"])
-    #expect(MeetingSlot(events, after: first)?.label == "Later")
-    #expect(MeetingSlot([], after: now) == nil)
+    let slot = try #require(MeetingSlot(events, at: now))
+    #expect(slot.title == "2 events")
+    #expect(slot.start == first)
+    #expect(MeetingSlot(events, at: first)?.title == "Later")
+    #expect(MeetingSlot([], at: now) == nil)
 }
 
 @Test @MainActor func meetingTitleTruncatesWithoutCoveringTime() throws {
     func row(_ title: String, _ area: CGRect) throws -> Data {
-        let slot = MeetingSlot([Meeting(start: now, title: title)], after: now.addingTimeInterval(-1))
+        let slot = MeetingSlot([Meeting(start: now.addingTimeInterval(3600), title: title)], at: now)
         let dashboard = Dashboard(meeting: slot)
-        let crop = try #require(dashboard.render().cgImage?.cropping(to: area))
+        let crop = try #require(dashboard.render(previewTime: now).cgImage?.cropping(to: area))
         return try #require(NSBitmapImageRep(cgImage: crop).representation(using: .png, properties: [:]))
     }
     let label = CGRect(x: 8, y: 108, width: 80, height: 20)
@@ -261,7 +304,7 @@ private func read(_ rows: [String]) -> [Provider] {
 @Test @MainActor func sparseDashboardFillsFromTheBottom() throws {
     let codex = Provider(id: "codex", percent: 40, reset: nil)
     let claude = Provider(id: "claude", percent: 55, reset: nil)
-    let event = MeetingSlot([Meeting(start: now, title: "Sync")], after: now.addingTimeInterval(-1))
+    let event = MeetingSlot([Meeting(start: now.addingTimeInterval(60), title: "Sync")], at: now)
     let agent = Agent(id: "test", phase: .running, timestamp: now)
     func strip(_ panel: Dashboard, _ center: Int) throws -> Data {
         let area = CGRect(x: 0, y: center - 8, width: 160, height: 17)
