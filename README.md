@@ -16,7 +16,7 @@ See how much of your weekly AI quota you’ve used, which coding sessions need a
 
 - Track weekly Codex and Claude usage and the time until each limit resets.
 - Monitor multiple coding sessions. The menu bar shows how many need your attention.
-- See your next Google Calendar meeting and its start time in 24-hour format.
+- See today’s next Google Calendar meeting and its start time in 24-hour format.
 - Add a clock or dashboard to your Mac desktop or Notification Center. No speaker is necessary.
 - Play music on the MiniToo while Deskbit updates its 160 × 128 display.
 - Preview the dashboard on your Mac or [export a PNG](docs/development.md#export-a-dashboard) without a MiniToo.
@@ -143,7 +143,7 @@ Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to 
 2. Open **Settings → Calendar** and enter that email address. If Deskbit suggests an account, confirm it before the first request.
 3. Leave **Calendar ID** blank or use `primary` for your own calendar. For a shared calendar, paste its ID. Click **Save calendar**.
 
-Deskbit checks the next seven days for timed events. It skips cancelled, declined, and all-day events. To stop calendar checks, clear **Google account** and save.
+Deskbit shows only meetings that start later today in your Mac’s time zone. The row disappears when the last meeting starts. Deskbit skips cancelled, declined, and all-day events. To stop calendar checks, clear **Google account** and save.
 
 ### Pi and other coding agents
 
@@ -191,7 +191,7 @@ Anyone who can see the MiniToo can read the current image. Disconnecting the spe
 | Bluetooth permission prompt after an update | A local rebuild can change the app’s signature. Click **Allow** or enable Deskbit in **System Settings → Privacy & Security → Bluetooth**. |
 | You want to switch displays | Turn **Live updates** off. Keep only the new MiniToo in range, then turn it on again. |
 | Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. |
-| Meetings are missing | Check the account’s Calendar permission in `gog`, the calendar ID, and the next event’s start time. |
+| Meetings are missing | Check that a meeting starts later today. Then check the account’s Calendar permission in `gog` and the calendar ID. |
 | Pi status is missing | Check **General → Pi extension** and run `/reload`. If you see **Existing file**, [check the installed extension](docs/development.md#manage-the-pi-extension). |
 
 ## Development

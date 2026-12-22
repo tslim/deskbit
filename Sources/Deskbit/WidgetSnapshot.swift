@@ -31,7 +31,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         }
         var visible = content
         visible.providers.removeAll { $0.reset.map { $0 <= time } ?? false }
-        if let start = visible.meeting?.start, start <= time { visible.meeting = nil }
+        if let start = visible.meeting?.start, start <= time || !Calendar.current.isDate(start, inSameDayAs: time) {
+            visible.meeting = nil
+        }
         return visible
     }
 

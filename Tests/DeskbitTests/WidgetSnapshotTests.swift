@@ -22,8 +22,18 @@ import Testing
     #expect(WidgetSnapshot.Content(dashboard: Dashboard(), at: now).isEmpty)
 }
 
+@Test func widgetHidesTomorrowFromAnOlderSnapshot() {
+    let midnight = Calendar.current.startOfDay(for: Date())
+    let now = midnight.addingTimeInterval(-60)
+    let meeting = WidgetSnapshot.Appointment(title: "Tomorrow", start: midnight.addingTimeInterval(60))
+    let snapshot = WidgetSnapshot(date: now, content: .init(working: 1, meeting: meeting))
+    #expect(snapshot.visible(at: now).meeting == nil)
+    #expect(snapshot.visible(at: now).working == 1)
+    #expect(snapshot.visible(at: midnight).meeting == meeting)
+}
+
 @Test func widgetDropsStartedMeetingsResetQuotasAndStaleSessions() {
-    let now = Date()
+    let now = Calendar.current.startOfDay(for: Date())
     let expired = Provider(id: "codex", percent: 50, reset: now)
     let live = Provider(id: "claude", percent: 20, reset: now.addingTimeInterval(65))
     let meeting = MeetingSlot([Meeting(start: now.addingTimeInterval(30), title: "Team sync")], after: now)

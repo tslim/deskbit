@@ -108,6 +108,9 @@ private func read(_ rows: [String]) -> [Provider] {
     let args = try #require(saved.arguments)
     #expect(args.starts(with: ["calendar", "events", "primary"]))
     #expect(args.contains("--account=person@example.com"))
+    let endIndex = try #require(args.firstIndex(of: "--to"))
+    let end = try #require(Readings.date(args[endIndex + 1]))
+    #expect(end == Calendar.current.dateInterval(of: .day, for: Date())?.end)
     #expect(args.contains("--readonly") && args.contains("--no-input"))
 
     CalendarSettings(account: "other@example.com", id: "shared@example.com").save(to: defaults)
@@ -204,11 +207,25 @@ private func read(_ rows: [String]) -> [Provider] {
 @Test func meetingTimesUseTheLocal24HourClock() throws {
     let calendar = Calendar(identifier: .gregorian)
     for (hour, minute, expected) in [(0, 0, "00:00"), (9, 5, "09:05"), (12, 0, "12:00"), (18, 30, "18:30")] {
-        let parts = DateComponents(year: 2026, month: 12, day: 16, hour: hour, minute: minute)
+        let parts = DateComponents(year: 2026, month: 12, day: 16, hour: hour, minute: minute, second: 1)
         let start = try #require(calendar.date(from: parts))
         let slot = try #require(MeetingSlot([Meeting(start: start, title: "Sync")], after: start.addingTimeInterval(-1)))
         #expect(slot.startTime == expected)
     }
+}
+
+@Test func meetingRowStopsAtLocalMidnight() throws {
+    let midnight = try #require(Calendar.current.dateInterval(of: .day, for: now)?.end)
+    let last = midnight.addingTimeInterval(-60)
+    let events = [
+        Meeting(start: midnight.addingTimeInterval(3 * 86400), title: "Next week"),
+        Meeting(start: midnight.addingTimeInterval(60), title: "Next day"),
+        Meeting(start: midnight, title: "Midnight"),
+        Meeting(start: last, title: "Last today")
+    ]
+    #expect(MeetingSlot(events, after: last.addingTimeInterval(-1))?.label == "Last today")
+    #expect(MeetingSlot(events, after: last) == nil)
+    #expect(MeetingSlot(events, after: midnight)?.label == "Next day")
 }
 
 @Test func onlyMeetingsAtTheNextStartTimeAreCounted() throws {

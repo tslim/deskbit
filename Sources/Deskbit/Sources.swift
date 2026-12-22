@@ -38,8 +38,9 @@ struct CalendarSettings {
     }
 
     var arguments: [String]? {
-        guard Self.isEmail(account), !id.hasPrefix("-"), !id.contains(",") else { return nil }
-        return ["calendar", "events", id, "--account=\(account)", "--from", "now", "--days", "7",
+        guard Self.isEmail(account), !id.hasPrefix("-"), !id.contains(","),
+              let today = Calendar.current.dateInterval(of: .day, for: Date()) else { return nil }
+        return ["calendar", "events", id, "--account=\(account)", "--from", "now", "--to", today.end.ISO8601Format(),
                 "--max", "100", "--readonly", "--no-input", "--json", "--event-types", "default"]
     }
 }

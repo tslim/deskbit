@@ -26,7 +26,8 @@ struct MeetingSlot: Equatable {
     let titles: [String]
 
     init?(_ meetings: [Meeting], after now: Date) {
-        guard let next = meetings.lazy.map(\.start).filter({ $0 > now }).min() else { return nil }
+        guard let next = meetings.lazy.map(\.start).filter({ $0 > now }).min(),
+              Calendar.current.isDate(next, inSameDayAs: now) else { return nil }
         start = next
         titles = meetings.filter { $0.start == next }.map { meeting in
             let title = meeting.title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
