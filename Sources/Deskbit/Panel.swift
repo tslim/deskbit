@@ -196,14 +196,14 @@ struct Panel: View {
                 }
                 .padding(5)
             }
-            ExtensionSettings(title: "Pi extension", icon: "terminal", installer: PiExtension.global) { status in
+            ExtensionSettings(title: "Pi extension", icon: Image(systemName: "terminal"), installer: PiExtension.global) { status in
                 switch status {
                 case .missing: return "Share agent status from all local Pi projects with Deskbit."
                 case .installed: return "Run /reload in existing Pi sessions to load the extension."
                 case .conflict: return "Deskbit will not overwrite an existing extension in ~/.pi/agent/extensions."
                 }
             }
-            ExtensionSettings(title: "Superego extension", icon: "bubble.left.and.bubble.right",
+            ExtensionSettings(title: "Superego extension", icon: Self.superegoIcon,
                               installer: SuperegoExtension.global, conflictLabel: "Conflict") { status in
                 switch status {
                 case .missing: return "Share agent status from local Superego threads."
@@ -222,9 +222,17 @@ struct Panel: View {
         }
     }
 
+    private static let superegoIcon: Image = {
+        let workspace = NSWorkspace.shared
+        guard let app = workspace.urlForApplication(withBundleIdentifier: "com.githubnext.superego") else {
+            return Image(systemName: "bubble.left.and.bubble.right")
+        }
+        return Image(nsImage: workspace.icon(forFile: app.path)).renderingMode(.original).resizable()
+    }()
+
     private struct ExtensionSettings: View {
         let title: String
-        let icon: String
+        let icon: Image
         let installer: any ExtensionInstaller
         var conflictLabel = "Existing file"
         let hint: (ExtensionStatus) -> String
@@ -239,7 +247,7 @@ struct Panel: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Label(title, systemImage: icon)
+                        Label { Text(title) } icon: { icon.frame(width: 18, height: 18) }
                         Spacer()
                         switch state.status {
                         case .missing:
