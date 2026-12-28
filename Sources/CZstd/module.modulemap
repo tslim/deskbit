@@ -1,0 +1,5 @@
+module CZstd [system] {
+    header "verified.h"
+    link "zstd"
+    export *
+}

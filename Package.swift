@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .systemLibrary(name: "CLZO", pkgConfig: "lzo2", providers: [.brew(["lzo"])]),
-        .executableTarget(name: "Deskbit", dependencies: ["CLZO"], resources: [.copy("Art"), .copy("Pi"), .copy("Superego")]),
-        .testTarget(name: "DeskbitTests", dependencies: ["Deskbit"])
+        .systemLibrary(name: "CZstd", pkgConfig: "libzstd", providers: [.brew(["zstd"])]),
+        .executableTarget(name: "Deskbit", dependencies: ["CLZO", "CZstd"], resources: [.copy("Art"), .copy("Pi"), .copy("Superego")]),
+        .testTarget(name: "DeskbitTests", dependencies: ["Deskbit", "CZstd"])
     ]
 )
