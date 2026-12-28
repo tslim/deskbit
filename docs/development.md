@@ -7,11 +7,12 @@
 ```sh
 scripts/test.sh -Xswiftc -strict-concurrency=complete
 node --test Tests/Pi/deskbit.test.mjs
+Tests/Superego/test.sh
 scripts/build.sh
 codesign --verify --deep --strict .build/Deskbit.app
 ```
 
-Use Node.js 24 or later for the Pi tests. The Swift test script loads the testing macros for the command line tools. The build script bundles the LZO library and its license, updates the library path, and signs the app locally.
+Use Node.js 24 or later for the Pi tests. The Superego tests run the app’s extension checker and scripted test daemon in a disposable home. They require `/Applications/Superego.app` (tested with 0.22.0). The Swift test script loads the testing macros for the command line tools. The build script bundles the LZO library and its license, updates the library path, and signs the app locally.
 
 To test a build without installing it, quit the installed copy first. Then run `open .build/Deskbit.app`. Both copies use the same preferences. If live updates are on, the test build can reconnect to your saved MiniToo. Use the installed copy for **Launch at Login** because a clean build can remove `.build`.
 
@@ -59,6 +60,18 @@ This writes a still 160 × 128 PNG with the current time and available dashboard
 
 Replace `status` with `enable` or `disable` to change the registration. macOS can require approval in **Login Items**.
 
+### Manage the Superego extension
+
+```sh
+"$app" --install-superego-extension
+```
+
+Deskbit installs the [daemon extension](../Sources/Deskbit/Superego/daemon.ts) at `~/.superego/user-extensions/deskbit/daemon.ts`. If `SUPEREGO_HOME` is set for Deskbit, it replaces `~/.superego`. Superego loads a new extension on the next turn. To load it immediately, run `superego extension reload`. Check `superego extensions` for load errors.
+
+**Conflict** means the installer cannot safely use the destination. Compare any existing `user-extensions/deskbit` folder with the bundled extension. Deskbit won't replace it or install through a symlink. To stop reporting, disable Deskbit in Superego’s **Settings → Extensions & MCP**. To uninstall, remove only the copy you installed and reload extensions.
+
+The daemon reports turn starts, blocks, completions and archives. It also checks local thread status every three seconds to catch read replies and resumed work. Reports share the daemon’s process ID, so Deskbit can remove them if the daemon exits. On restart the extension reconciles its own reports with the current threads.
+
 ### Manage the Pi extension
 
 ```sh
@@ -75,7 +88,7 @@ Give each concurrent session a unique name. Each new report replaces the previou
 
 ```sh
 "$app" --agent project-a running
-"$app" --agent project-a waiting
+"$app" --agent project-a blocked
 "$app" --agent project-a running
 "$app" --agent project-a clear
 ```
@@ -83,7 +96,8 @@ Give each concurrent session a unique name. Each new report replaces the previou
 | State | When to send it |
 | --- | --- |
 | `running` | The agent starts or resumes work. |
-| `waiting` | The agent needs a response. |
+| `blocked` | The agent needs input to proceed, such as permission or an answer. |
+| `waiting` | A reply is ready for review. |
 | `failed` | The task failed. The user can dismiss the failure in Deskbit. |
 | `clear` | The task finished successfully, the user interrupted it, or the session closed. |
 

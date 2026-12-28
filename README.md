@@ -68,7 +68,7 @@ The previews use sample data and local times in Kota Kinabalu on 16 December. Th
 
 - A Mac with Swift 6 command line tools and [Homebrew](https://brew.sh/). Deskbit targets macOS 14 or later. The Homebrew LZO library must also support your macOS version. Some builds require macOS 15 or later.
 - A Divoom MiniToo and Bluetooth access for live updates. Neither is necessary for the Mac preview.
-- Optional: the CodexBar CLI for usage, `gog` for Google Calendar, and Pi or another coding agent for session status. The clock and landscape work without them.
+- Optional: the CodexBar CLI for usage, `gog` for Google Calendar, and Pi, Superego or another coding agent for session status. The clock and landscape work without them.
 
 ## Installation
 
@@ -123,12 +123,12 @@ Keep Deskbit running for fresh data. macOS schedules widget updates, so the widg
 ![12:11 on 16 December: two agents working, 39% of the weekly Codex quota used, reset in 3 days and 6 hours, and Design review at 14:00](docs/previews/dashboard-guide.png)
 
 - **Usage:** Blue is Codex. Orange is Claude. Each eight-segment bar shows the percentage **used**, not the amount left. The countdown belongs to that same weekly limit. If the provider gives no reset time, only the bar and percentage appear.
-- **Agent activity:** The terminal icon means **Working**. A speech bubble means **Waiting**. A red triangle means **Failed**. Check the session, then click **Dismiss** in Deskbit to clear the failure.
+- **Agent activity:** The terminal icon means **Working**. A `?` means **Blocked**: the agent needs your input. A speech bubble means **Waiting**, for example when a reply is unread. A red triangle means **Failed**. Check the session, then click **Dismiss** in Deskbit to clear the failure.
 - **Calendar:** The row shows the start time in 24-hour format. At 15 minutes before the meeting, it switches to a countdown. During the meeting, the time left appears in green.
 
 ![A 14:00 meeting shown at 13:00 as 14:00, at 13:45 as in 15m, and at 14:00 as 30m left](docs/previews/meeting.png)
 
-The menu bar icon shows `D` when idle and `>_` with the session count while agents work. If any sessions are waiting or failed, `!` and the number of those sessions take priority.
+The menu bar icon shows `D` when idle and `>_` with the session count while agents work. If sessions need attention, the number switches to the total blocked, waiting or failed. The icon shows `?` for blocked sessions and `!` for failures or waiting replies. Failures take priority over blocked sessions.
 
 ### Battery and connection status
 
@@ -146,7 +146,7 @@ Click the gear to open Settings. Use the back arrow to return to the preview.
 
 | General | Display | Calendar |
 | :---: | :---: | :---: |
-| ![General: Launch at Login, Pi extension and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode, Landscape, Time of day and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
+| ![General: Launch at Login, Pi and Superego extensions and Quit Deskbit](docs/previews/settings-general.png) | ![Display: Live updates, Display mode, Landscape, Time of day and Animate dashboard](docs/previews/settings-display.png) | ![Calendar: sample Google account and primary calendar ID](docs/previews/settings-calendar.png) |
 
 **Animate dashboard** controls both live views and the sleep landscape. Turn it off for a still image.
 
@@ -165,6 +165,16 @@ Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to 
 Deskbit shows meetings in progress first. Otherwise, it shows the next meeting today in your Mac’s time zone. After the last meeting ends, the row disappears. Deskbit skips cancelled, declined, and all-day events.
 
 If two meetings start together or overlap, the row shows `2 events`. During the overlap, the countdown runs until the first meeting ends. Without a confirmed end time, a meeting disappears when it starts. To stop calendar checks, clear **Google account** and save.
+
+### Superego
+
+In **Settings → General**, click **Install** next to **Superego extension**. Send your next message in Superego to load it, or run `superego extension reload` if you use the Superego CLI. No profile edits are needed. You can use Pi and Superego together.
+
+- **Blocked** (`?`): Superego needs an answer, permission or sign-in. A board with outstanding requests can also show as blocked.
+- **Waiting** (speech bubble): a reply is unread. Open the thread in Superego to clear it.
+- **Failed** (red triangle): open the failed thread or dismiss the alert in Deskbit.
+
+Deskbit counts active local threads, including running lanes. Lanes that report results to their parent don't produce separate completion alerts. After you answer a request or read a reply, allow about three seconds for the display to catch up.
 
 ### Pi and other coding agents
 
@@ -187,7 +197,7 @@ Local agent reports ──┘
 | Clock, date and reset countdowns | Each minute |
 | Weekly usage | Every minute |
 | Google Calendar | Every five minutes |
-| Agent status | When a report changes or a tracked Pi process exits |
+| Agent status | When a report changes or a tracked Pi process or Superego daemon exits |
 | Landscape | At dawn, daylight, sunset and night in Kota Kinabalu when **Time of day** is **Automatic** |
 | Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
 
@@ -197,7 +207,7 @@ Deskbit skips duplicate images. A change to the battery level only updates the M
 
 Deskbit stores the display identifier and calendar settings on your Mac. It uses the accounts you authorized in CodexBar and `gog` without changing your default Google account.
 
-Pi reports contain a project-based session ID, status, process ID, and timestamp. They do not contain prompts, replies, or keystrokes. The MiniToo shows session counts, not project names.
+Pi and Superego reports contain a session ID, status, process ID and timestamp. Pi uses a project-based ID. Superego uses hashed machine and thread IDs, without thread titles. Neither report contains prompts, replies or keystrokes. The MiniToo shows session counts, not project names.
 
 Deskbit writes a local widget snapshot to `~/Library/Application Support/Deskbit/Widget/snapshot.json`. It includes your landscape and time-of-day settings, usage, session counts, and one calendar row with its display title, start time, and end time if available. It does not include account details, project names, or agent messages. The medium and large widgets can show the meeting title on your desktop. Choose **Clock and date** to clear the data rows from the snapshot.
 
@@ -213,6 +223,7 @@ Anyone who can see the MiniToo can read the current image. Disconnecting the spe
 | You want to switch displays | Turn **Live updates** off. Keep only the new MiniToo in range, then turn it on again. |
 | Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. |
 | Meetings are missing | Check that a meeting is in progress or starts later today. Then check the account’s Calendar permission in `gog` and the calendar ID. |
+| Superego status is missing | Check **General → Superego extension**, then check that Deskbit is enabled in Superego’s **Settings → Extensions & MCP** after the next turn. For **Conflict**, [check the installed extension](docs/development.md#manage-the-superego-extension). |
 | Pi status is missing | Check **General → Pi extension** and run `/reload`. If you see **Existing file**, [check the installed extension](docs/development.md#manage-the-pi-extension). |
 
 ## Development
