@@ -7,14 +7,11 @@ struct DeskbitApp: App {
     init() {
         let args = CommandLine.arguments
         if args.count == 2 && args[1] == "--install-pi-extension" {
-            do {
-                try PiExtension.global.install()
-                print("Installed \(PiExtension.global.destination.path). Run /reload in open Pi sessions.")
-                exit(0)
-            } catch {
-                FileHandle.standardError.write(Data("Pi extension: \(error.localizedDescription)\n".utf8))
-                exit(1)
-            }
+            Self.install(PiExtension.global, name: "Pi", hint: "Run /reload in open Pi sessions.")
+        }
+        if args.count == 2 && args[1] == "--install-superego-extension" {
+            Self.install(SuperegoExtension.global, name: "Superego",
+                         hint: "Loads on the next turn, or run superego extension reload.")
         }
         if args.dropFirst().first == "--login-item" {
             do {
@@ -52,10 +49,21 @@ struct DeskbitApp: App {
         }
         if args.dropFirst().first == "--agent" {
             guard args.count == 4, (try? Agents.local.update(args[2], args[3])) != nil else {
-                FileHandle.standardError.write(Data("Usage: Deskbit --agent NAME running|waiting|failed|clear\n".utf8))
+                FileHandle.standardError.write(Data("Usage: Deskbit --agent NAME running|waiting|blocked|failed|clear\n".utf8))
                 exit(2)
             }
             exit(0)
+        }
+    }
+
+    private static func install(_ installer: any ExtensionInstaller, name: String, hint: String) -> Never {
+        do {
+            try installer.install()
+            print("Installed \(installer.destination.path). \(hint)")
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("\(name) extension: \(error.localizedDescription)\n".utf8))
+            exit(1)
         }
     }
 

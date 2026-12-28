@@ -1,8 +1,6 @@
 import Foundation
 
-struct PiExtension {
-    enum Status { case missing, installed, conflict }
-
+struct PiExtension: ExtensionInstaller {
     let directory: URL
     static let global = PiExtension(directory: FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".pi/agent/extensions", isDirectory: true))
@@ -13,7 +11,7 @@ struct PiExtension {
         Bundle.module.url(forResource: "deskbit", withExtension: "ts", subdirectory: "Pi")
     }
 
-    var status: Status {
+    var status: ExtensionStatus {
         let manager = FileManager.default
         if let source, manager.contentsEqual(atPath: source.path, andPath: destination.path) {
             return .installed

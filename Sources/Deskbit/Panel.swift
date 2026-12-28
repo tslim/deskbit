@@ -19,8 +19,6 @@ struct Panel: View {
         @Published var settings = false
         @Published var loginStatus = SMAppService.mainApp.status
         @Published var loginError = ""
-        @Published var piStatus = PiExtension.global.status
-        @Published var piError = ""
         @Published var failure = ""
         @Published var battery: MiniTooBattery?
     }
@@ -198,47 +196,74 @@ struct Panel: View {
                 }
                 .padding(5)
             }
-            GroupBox {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Label("Pi extension", systemImage: "terminal")
-                        Spacer()
-                        switch panel.piStatus {
-                        case .missing:
-                            Button("Install") {
-                                panel.piError = ""
-                                do { try PiExtension.global.install() }
-                                catch { panel.piError = error.localizedDescription }
-                                panel.piStatus = PiExtension.global.status
-                            }
-                        case .installed:
-                            Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        case .conflict:
-                            Text("Existing file").foregroundStyle(.secondary)
-                        }
-                    }
-                    Text(piHint).font(.caption).foregroundStyle(.secondary)
-                    if !panel.piError.isEmpty { Text(panel.piError).foregroundStyle(.red) }
-                }.padding(5)
+            ExtensionSettings(title: "Pi extension", icon: "terminal", installer: PiExtension.global) { status in
+                switch status {
+                case .missing: return "Share agent status from all local Pi projects with Deskbit."
+                case .installed: return "Run /reload in existing Pi sessions to load the extension."
+                case .conflict: return "Deskbit will not overwrite an existing extension in ~/.pi/agent/extensions."
+                }
+            }
+            ExtensionSettings(title: "Superego extension", icon: "bubble.left.and.bubble.right",
+                              installer: SuperegoExtension.global, conflictLabel: "Conflict") { status in
+                switch status {
+                case .missing: return "Share agent status from local Superego threads."
+                case .installed: return "Loads on the next turn, or run superego extension reload."
+                case .conflict: return "Deskbit won’t overwrite user-extensions/deskbit."
+                }
             }
             Divider()
             Button("Quit Deskbit") { NSApp.terminate(nil) }.disabled(link.busy && !link.isLive)
         }
         .onAppear {
             panel.loginStatus = SMAppService.mainApp.status
-            panel.piStatus = PiExtension.global.status
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             panel.loginStatus = SMAppService.mainApp.status
-            panel.piStatus = PiExtension.global.status
         }
     }
 
-    private var piHint: String {
-        switch panel.piStatus {
-        case .missing: return "Share agent status from all local Pi projects with Deskbit."
-        case .installed: return "Run /reload in existing Pi sessions to load the extension."
-        case .conflict: return "Deskbit will not overwrite an existing extension in ~/.pi/agent/extensions."
+    private struct ExtensionSettings: View {
+        let title: String
+        let icon: String
+        let installer: any ExtensionInstaller
+        var conflictLabel = "Existing file"
+        let hint: (ExtensionStatus) -> String
+        @StateObject private var state = InstallState()
+
+        private final class InstallState: ObservableObject {
+            @Published var status = ExtensionStatus.missing
+            @Published var error = ""
+        }
+
+        var body: some View {
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Label(title, systemImage: icon)
+                        Spacer()
+                        switch state.status {
+                        case .missing:
+                            Button("Install") {
+                                state.error = ""
+                                do { try installer.install() }
+                                catch { state.error = error.localizedDescription }
+                                state.status = installer.status
+                            }
+                            .accessibilityLabel("Install \(title)")
+                        case .installed:
+                            Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        case .conflict:
+                            Text(conflictLabel).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(hint(state.status)).font(.caption).foregroundStyle(.secondary)
+                    if !state.error.isEmpty { Text(state.error).foregroundStyle(.red) }
+                }.padding(5)
+            }
+            .onAppear { state.status = installer.status }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                state.status = installer.status
+            }
         }
     }
 
