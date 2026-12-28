@@ -57,7 +57,7 @@ final class Monitor: ObservableObject {
     @Published var animated = UserDefaults.standard.object(forKey: "animateDashboard") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(animated, forKey: "animateDashboard")
-            link.updateLive(liveDashboard, at: Date(), animated: animated)
+            link.updateLive(liveDashboard, at: Date(), animated: animated, clockOnly: clockOnly)
         }
     }
     @Published private var refreshTask: Task<Void, Never>?
@@ -114,7 +114,7 @@ final class Monitor: ObservableObject {
 
     private func updateDisplays(at now: Date) {
         let view = liveDashboard
-        link.updateLive(view, at: now, animated: animated)
+        link.updateLive(view, at: now, animated: animated, clockOnly: clockOnly)
         let content = WidgetSnapshot.Content(dashboard: view, at: now)
         Task { await widget.publish(content, at: now) }
     }

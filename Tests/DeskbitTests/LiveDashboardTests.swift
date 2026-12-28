@@ -41,24 +41,106 @@ import Testing
     #expect(live.frame(Dashboard(), at: now.addingTimeInterval(15)) != nil)
 }
 
-@Test @MainActor func agentChangesPushWithinTheSameMinuteButMetadataDoesNot() throws {
+@Test @MainActor func liveAgentBurstUsesTheFirstDeadlineAndLatestCounts() throws {
     let live = LiveDashboard()
     let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let start = ContinuousClock.now
+    let deadline = start + .milliseconds(750)
     var dashboard = Dashboard()
-    #expect(live.frame(dashboard, at: now) != nil)
-    for phase in Phase.allCases {
+    #expect(live.frame(dashboard, at: now, instant: start) != nil)
+    for (index, phase) in Phase.allCases.enumerated() {
         dashboard.agents = [Agent(id: "first", phase: phase, timestamp: now)]
-        let frame = try #require(live.frame(dashboard, at: now))
-        #expect(frame.primary == dashboard.lossless(clock: now))
-        dashboard.agents = [Agent(id: "renamed", phase: phase, timestamp: now.addingTimeInterval(1))]
-        #expect(live.frame(dashboard, at: now) == nil)
+        #expect(live.frame(dashboard, at: now, instant: start + .milliseconds(index * 200)) == nil)
+        #expect(live.recheckAt == deadline)
     }
-    dashboard.agents.append(Agent(id: "other", phase: .failed, timestamp: now))
-    #expect(live.frame(dashboard, at: now) != nil)
+    #expect(live.frame(Dashboard(), at: now, instant: start + .milliseconds(650)) == nil)
+    #expect(live.recheckAt == nil)
+    dashboard.agents.append(Agent(id: "other", phase: .running, timestamp: now))
+    #expect(live.frame(dashboard, at: now, instant: deadline - .milliseconds(1)) == nil)
+    #expect(live.recheckAt == deadline)
+    let frame = try #require(live.frame(dashboard, at: now, instant: deadline))
+    #expect(frame.primary == dashboard.lossless(clock: now))
+    #expect(live.recheckAt == nil)
+
+    dashboard.agents[1] = Agent(id: "renamed", phase: .running, timestamp: now.addingTimeInterval(1))
     dashboard.agents.reverse()
-    #expect(live.frame(dashboard, at: now) == nil)
-    dashboard.agents = []
-    #expect(live.frame(dashboard, at: now) != nil)
+    #expect(live.frame(dashboard, at: now, instant: deadline) == nil)
+    #expect(live.recheckAt == nil)
+}
+
+@Test @MainActor func revertedCountsAndUnchangedTicksNeedNoRecheck() {
+    let live = LiveDashboard()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let start = ContinuousClock.now
+    let board = Dashboard(agents: [Agent(id: "work", phase: .running, timestamp: now)])
+    #expect(live.frame(board, at: now, instant: start) != nil)
+    live.acknowledged(at: start)
+    #expect(live.frame(board, at: now, instant: start) == nil)
+    #expect(live.recheckAt == nil)
+    #expect(live.frame(Dashboard(), at: now, instant: start + .milliseconds(500)) == nil)
+    #expect(live.recheckAt == start + .milliseconds(1250))
+    #expect(live.frame(board, at: now, instant: start + .milliseconds(800)) == nil)
+    #expect(live.recheckAt == nil)
+    #expect(live.frame(board, at: now, instant: start + .seconds(2)) == nil)
+    #expect(live.recheckAt == nil)
+    #expect(live.frame(Dashboard(), at: now, instant: start + .seconds(3)) == nil)
+    #expect(live.recheckAt == start + .milliseconds(3750))
+    #expect(live.frame(Dashboard(), at: now, instant: start + .milliseconds(3750)) != nil)
+}
+
+@Test @MainActor func changesDuringUploadWaitOneSecondFromTheFinalAck() throws {
+    let live = LiveDashboard()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let start = ContinuousClock.now
+    let ack = start + .milliseconds(2170)
+    let ready = ack + .seconds(1)
+    #expect(live.frame(Dashboard(), at: now, instant: start) != nil)
+    live.observeAgents([.running: 1], at: start + .milliseconds(200))
+    live.acknowledged(at: ack)
+    var board = Dashboard(agents: [Agent(id: "work", phase: .blocked, timestamp: now)])
+    #expect(live.frame(board, at: now, instant: ack + .milliseconds(400)) == nil)
+    #expect(live.recheckAt == ready)
+    board.agents = [Agent(id: "work", phase: .waiting, timestamp: now)]
+    #expect(live.frame(board, at: now, instant: ready - .milliseconds(1)) == nil)
+    #expect(live.recheckAt == ready)
+    let frame = try #require(live.frame(board, at: now, instant: ready))
+    #expect(frame.primary == board.lossless(clock: now))
+    #expect(live.recheckAt == nil)
+}
+
+@Test @MainActor func liveClockAndManualChangesOnlyWaitForTransferRest() {
+    let live = LiveDashboard()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let start = ContinuousClock.now
+    let next = now.addingTimeInterval(60)
+    let board = Dashboard(agents: [Agent(id: "work", phase: .running, timestamp: now)])
+    #expect(live.frame(Dashboard(), at: now, instant: start) != nil)
+    #expect(live.frame(board, at: now, instant: start) == nil)
+    #expect(live.frame(board, at: next, instant: start) != nil)
+    #expect(live.recheckAt == nil)
+    #expect(live.frame(Dashboard(), at: next, clockOnly: true, instant: start) != nil)
+    #expect(live.frame(board, at: next, instant: start) != nil)
+    live.acknowledged(at: start)
+    let beach = Dashboard(landscape: .tanjungAru)
+    #expect(live.frame(beach, at: next, instant: start + .milliseconds(900)) == nil)
+    #expect(live.recheckAt == start + .seconds(1))
+    #expect(live.frame(beach, at: next, instant: start + .seconds(1)) != nil)
+}
+
+@Test @MainActor func liveReconnectClearsBothPendingDeadlines() throws {
+    let live = LiveDashboard()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let start = ContinuousClock.now
+    let board = Dashboard(agents: [Agent(id: "work", phase: .running, timestamp: now)])
+    let first = try #require(live.frame(board, at: now, instant: start))
+    live.acknowledged(at: start)
+    #expect(live.frame(Dashboard(), at: now, instant: start) == nil)
+    #expect(live.recheckAt == start + .seconds(1))
+    live.disconnected(at: now)
+    #expect(live.recheckAt == nil)
+    #expect(live.frame(board, at: now, instant: start) == first)
+    #expect(live.frame(Dashboard(), at: now, instant: start) == nil)
+    #expect(live.recheckAt == start + .milliseconds(750))
 }
 
 @Test @MainActor func liveHidesExpiredQuotaEvenWithinTheSameMinute() throws {

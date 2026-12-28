@@ -147,8 +147,10 @@ Each location uses one composition for all displays. The four times of day each 
 
 With **Time of day** set to **Automatic**, Deskbit calculates solar elevation for Kota Kinabalu. Sunrise and sunset colors appear between 6° below and 6° above the horizon. Night starts at the end of civil twilight. The clock and meeting times use the Mac’s time zone instead.
 
-Deskbit compresses each RGB frame with LZO1X. It decompresses the result and compares the bytes with the original before transmission. On the tested MiniToo with firmware 2.4.0, this format avoids the loading hourglass.
+Deskbit compresses each RGB frame with LZO1X. It decompresses the result and compares the bytes with the original before transmission. The MiniToo can still show a loading hourglass with lossless frames.
 
-The MiniToo accepts the upload before Deskbit sends batches of up to four data packets. Deskbit checks each acknowledgement. If a batch times out, it reconnects and retries with a smaller batch. Only one image transfer runs at a time. After the last acknowledgement, Deskbit checks the latest state and skips duplicate images.
+The MiniToo accepts the upload before Deskbit sends batches of up to four data packets. Deskbit checks each acknowledgement. If a batch times out, it reconnects and retries with a smaller batch. Only one image transfer runs at a time.
+
+For live uploads, the first change to visible agent counts opens a fixed 750 ms window. Further changes don’t extend it. Clock, scene and manual changes can include the latest counts without waiting for that window. A one-second rest starts at the final acknowledgement, not the start of the upload. The waits overlap. Deskbit rechecks current data before rendering instead of queuing frames, and skips duplicates. The first frame after connection or wake and the sleep landscape bypass both waits.
 
 With animation on, the MiniToo loops two frames at 500 ms per frame for live views and one second per frame during sleep. With animation off, Deskbit sends one frame. Before system sleep, Deskbit allows up to three seconds to transfer the landscape. If Bluetooth stops first, the previous image can remain visible.

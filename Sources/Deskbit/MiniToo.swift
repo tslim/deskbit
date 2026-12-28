@@ -32,6 +32,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     private var writer: CBCharacteristic?
     private var devices: [UUID: CBPeripheral] = [:]
     private var timeout: Task<Void, Never>?
+    private var liveRecheck: (at: ContinuousClock.Instant, task: Task<Void, Never>)?
     private var packets: ArraySlice<[UInt8]> = []
     private var frameStarted: TimeInterval = 0
     var onLiveReady: (@MainActor () -> Void)?
@@ -66,8 +67,12 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         finish("Live updates off. The last image may remain on screen.", kind: .idle)
     }
 
-    func updateLive(_ dashboard: Dashboard, at now: Date, animated: Bool = false) {
-        guard let live, !busy, !sleeping else { return }
+    func updateLive(_ dashboard: Dashboard, at now: Date, animated: Bool = false, clockOnly: Bool = false) {
+        guard let live, !sleeping else { return }
+        if busy {
+            live.observeAgents(dashboard.agentCounts)
+            return
+        }
         if radio == nil {
             if live.canRetry(at: now) { begin() }
             return
@@ -76,8 +81,9 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             finish("Connection lost.")
             return
         }
-        guard let frame = live.frame(dashboard, at: now, animated: animated) else { return }
-        upload(frame)
+        let frame = live.frame(dashboard, at: now, animated: animated, clockOnly: clockOnly)
+        recheckLive(at: live.recheckAt)
+        if let frame { upload(frame) }
     }
 
     private func upload(_ frame: LiveDashboard.Frame) {
@@ -92,6 +98,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     func prepareForSleep(background: Scenery, animated: Bool, completion: @escaping () -> Void) {
         guard !sleeping else { completion(); return }
         sleeping = true
+        recheckLive(at: nil)
         guard isLive else { completion(); return }
         allowSleep = completion
         guard peripheral?.state == .connected, writer != nil, live?.target != nil,
@@ -140,6 +147,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     private func finish(_ message: String, kind: DisplayStatus.Kind = .error) {
         timeout?.cancel()
         timeout = nil
+        recheckLive(at: nil)
         peripheral?.delegate = nil
         if let radio, radio.state == .poweredOn {
             if radio.isScanning { radio.stopScan() }
@@ -278,10 +286,22 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         timeout?.cancel()
         status = next
         busy = false
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.isLive, !self.busy else { return }
+        recheckLive(at: .now)
+    }
+
+    private func recheckLive(at instant: ContinuousClock.Instant?) {
+        guard liveRecheck?.at != instant else { return }
+        liveRecheck?.task.cancel()
+        liveRecheck = nil
+        guard let instant else { return }
+        let task = Task { [weak self] in
+            do { try await Task.sleep(until: instant, clock: .continuous) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.liveRecheck = nil
+            guard self.isLive, !self.busy, !self.sleeping else { return }
             self.onLiveReady?()
         }
+        liveRecheck = (instant, task)
     }
 
     private func send() {
@@ -320,7 +340,8 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             upload(scene)
         } else if allowSleep != nil {
             finish("Ambient landscape sent.", kind: .success)
-        } else if isLive {
+        } else if let live {
+            live.acknowledged()
             let duration = ProcessInfo.processInfo.systemUptime - frameStarted
             Self.log.info("MiniToo acknowledged live dashboard in \(duration, privacy: .public) seconds")
             let time = Date().formatted(date: .omitted, time: .standard)

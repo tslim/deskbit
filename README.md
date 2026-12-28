@@ -174,7 +174,7 @@ In **Settings → General**, click **Install** next to **Superego extension**. S
 - **Waiting** (speech bubble): a reply is unread. Open the thread in Superego to clear it.
 - **Failed** (red triangle): **Dismiss** in Deskbit hides the alert for the current Superego daemon session. Open the failed thread in Superego to clear the alert across restarts.
 
-Deskbit counts active local threads, including running lanes. Lanes that report results to their parent don't produce separate completion alerts. Snoozed threads still count as working while they run, but Deskbit hides their alerts until they wake. Allow about three seconds for the display to catch up after changes in Superego.
+Deskbit counts active local threads, including running lanes. Lanes that report results to their parent don't produce separate completion alerts. Snoozed threads still count as working while they run, but Deskbit hides their alerts until they wake. Allow a few seconds for the MiniToo to catch up, especially if a transfer is already in progress.
 
 ### Pi and other coding agents
 
@@ -201,7 +201,9 @@ Local agent reports ──┘
 | Landscape | At dawn, daylight, sunset and night in Kota Kinabalu when **Time of day** is **Automatic** |
 | Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
 
-Deskbit skips duplicate images. A change to the battery level only updates the Mac preview header. It does not trigger a Bluetooth transfer.
+Deskbit skips duplicate images. For the MiniToo, it groups agent count changes for 750 ms from the first change and waits at least one second after each acknowledged live transfer before starting another. These waits overlap. The Mac preview and menu bar don’t wait for Bluetooth.
+
+A change to the battery level only updates the Mac preview header. It does not trigger a Bluetooth transfer.
 
 ## Privacy
 
