@@ -5,6 +5,7 @@
 ## Build and test
 
 ```sh
+brew install pkgconf lzo zstd
 scripts/test.sh -Xswiftc -strict-concurrency=complete
 node --test Tests/Pi/deskbit.test.mjs
 Tests/Superego/test.sh
@@ -12,7 +13,7 @@ scripts/build.sh
 codesign --verify --deep --strict .build/Deskbit.app
 ```
 
-Use Node.js 24 or later for the Pi tests. The Superego tests run the app’s extension checker and scripted test daemon in a disposable home. They require `/Applications/Superego.app` (tested with 0.22.0). The Swift test script loads the testing macros for the command line tools. The build script bundles the LZO library and its license, updates the library path, and signs the app locally.
+Use Node.js 24 or later for the Pi tests. The Superego tests run the app’s extension checker and scripted test daemon in a disposable home. They require `/Applications/Superego.app` (tested with 0.22.0). The Swift test script loads the testing macros for the command line tools. The Swift scripts require LZO and libzstd 1.4.0 or newer. The build script bundles both libraries and their licenses, updates the library paths, and signs the app locally.
 
 To test a build without installing it, quit the installed copy first. Then run `open .build/Deskbit.app`. Both copies use the same preferences. If live updates are on, the test build can reconnect to your saved MiniToo. Use the installed copy for **Launch at Login** because a clean build can remove `.build`.
 
@@ -139,7 +140,7 @@ Deskbit looks for `codexbar` and `gog` in `/opt/homebrew/bin`, `/usr/local/bin`,
 | Desktop widget | [WidgetPublisher.swift](../Sources/Deskbit/WidgetPublisher.swift), [WidgetSnapshot.swift](../Sources/Deskbit/WidgetSnapshot.swift), [DeskbitWidget.swift](../Widget/DeskbitWidget.swift), [DeskbitView.swift](../Widget/DeskbitView.swift) |
 | Sleep and wake | [SystemPower.swift](../Sources/Deskbit/SystemPower.swift) |
 | Connection and image updates | [MiniToo.swift](../Sources/Deskbit/MiniToo.swift), [LiveDashboard.swift](../Sources/Deskbit/LiveDashboard.swift) |
-| Compression and packets | [Lossless.swift](../Sources/Deskbit/Lossless.swift), [verified.h](../Sources/CLZO/verified.h), [Packets.swift](../Sources/Deskbit/Packets.swift), [PacketWindow.swift](../Sources/Deskbit/PacketWindow.swift) |
+| Compression and packets | [Lossless.swift](../Sources/Deskbit/Lossless.swift), [LZO verification](../Sources/CLZO/verified.h), [Zstd.swift](../Sources/Deskbit/Zstd.swift), [Zstd verification](../Sources/CZstd/verified.h), [Packets.swift](../Sources/Deskbit/Packets.swift), [PacketWindow.swift](../Sources/Deskbit/PacketWindow.swift) |
 
 ## Rendering and Bluetooth transfers
 
@@ -147,9 +148,16 @@ Each location uses one composition for all displays. The four times of day each 
 
 With **Time of day** set to **Automatic**, Deskbit calculates solar elevation for Kota Kinabalu. Sunrise and sunset colors appear between 6° below and 6° above the horizon. Night starts at the end of civil twilight. The clock and meeting times use the Mac’s time zone instead.
 
-Deskbit compresses each RGB frame with LZO1X. It decompresses the result and compares the bytes with the original before transmission. The MiniToo can still show a loading hourglass with lossless frames.
+Deskbit renders each frame once as 160 × 128 RGB888 (61,440 bytes). It decompresses and compares the bytes before sending either format:
 
-The MiniToo accepts the upload before Deskbit sends batches of up to four data packets. Deskbit checks each acknowledgement. If a batch times out, it reconnects and retries with a smaller batch. Only one image transfer runs at a time.
+- **Animation:** `25 02 <delay ms BE16> 08 0a <compressed size BE32>` followed by one Zstd stream over both frames (primary then alternate, 122,880 bytes total). There are no per-frame headers or references to earlier uploads. Deskbit uses level 17 and a maximum window of 128 KiB. The geometry is 8 × 10 cells, not pixels.
+- **Still or fallback:** `23 <frame count> <delay ms BE16> 08 0a`, then `00 <compressed size BE32>` and an independent LZO1X stream for each frame. Stills keep the 150 ms delay field. If Zstd encoding or verification fails, Deskbit uses both original frames and their animation delay for this upload.
+
+Both formats use the same `0x8B` announcement and 256-byte chunks. Deskbit waits for the announcement acknowledgement, then sends up to four chunks per batch and checks each acknowledgement. If a multi-chunk batch times out, the next batch limit is half the failed batch size, rounded down. Only one upload runs at a time.
+
+If the connection drops or an acknowledgement times out during a Zstd upload, Deskbit switches to LZO for the rest of that live session. It does not resend immediately. Live updates use the usual 15-second reconnect delay and render the latest state. Wake still reconnects immediately. A sleep deadline, cancellation or disconnect outside an upload does not trigger fallback. Turning live updates off and on or restarting Deskbit starts a new session.
+
+**Protocol evidence:** See the [BLE upload notes](https://github.com/neon9809/hermes-minitoo/blob/2dbf6b43dbfe211f678af05e23af1fdfd73e1f42/references/protocol.md#L69), [LZO frame layout](https://github.com/sirnugget11/divoom-minitoo-dotnet/blob/9e604abc9a3bc59946112d372c27c192a4d7bc1e/docs/live-streaming-without-spinner-or-checkerboard.md#L121-L147), [Zstd hardware report](https://github.com/alvinunreal/divoom-minitoo-osx/pull/13) and [Zstd header and window notes](https://github.com/psiberfunk/minitoo-toolbox-macos/blob/5b5246b27b00597e376a31fe92748b434b538e09/PROTOCOL.md#L278-L311). The latter project uses RFCOMM. In one separate Deskbit BLE trial all commands were acknowledged in 1.169 seconds, and the user confirmed correct blinking without an hourglass. An acknowledgement alone does not confirm rendering, and this single trial does not establish performance across repeated uploads or firmware versions.
 
 For live uploads, the first change to visible agent counts opens a fixed 750 ms window. Further changes don’t extend it. Clock, scene and manual changes can include the latest counts without waiting for that window. A one-second rest starts at the final acknowledgement, not the start of the upload. The waits overlap. Deskbit rechecks current data before rendering instead of queuing frames, and skips duplicates. The first frame after connection or wake and the sleep landscape bypass both waits.
 

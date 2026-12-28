@@ -11,7 +11,22 @@ enum Packets {
         return Data([0xfe, 0xef, 0xaa, 0x55] + body + little(sum, bytes: 2))
     }
 
-    static func image(_ primary: Data, alternate: Data? = nil, delay frameDelay: UInt16 = 500) -> [[UInt8]] {
+    struct Image {
+        enum Codec: String { case zstd, lzo }
+        let codec: Codec
+        let blob: [UInt8]
+
+        var commands: [[UInt8]] { Packets.commands(blob) }
+    }
+
+    static func zstd(_ stream: Data, delay: UInt16) -> Image {
+        var blob: [UInt8] = [0x25, 2, UInt8(delay >> 8), UInt8(truncatingIfNeeded: delay), 8, 10]
+        blob += little(stream.count, bytes: 4).reversed()
+        blob += stream
+        return Image(codec: .zstd, blob: blob)
+    }
+
+    static func lzo(_ primary: Data, alternate: Data? = nil, delay frameDelay: UInt16 = 500) -> Image {
         let frames = [primary, alternate].compactMap { $0 }
         let delay: UInt16 = alternate == nil ? 150 : frameDelay
         // MiniToo uses 8 × 10 cells, not pixel dimensions, in the live animation header.
@@ -21,6 +36,10 @@ enum Packets {
             blob += little(frame.count, bytes: 4).reversed()
             blob += frame
         }
+        return Image(codec: .lzo, blob: blob)
+    }
+
+    private static func commands(_ blob: [UInt8]) -> [[UInt8]] {
         let length = little(blob.count, bytes: 4)
         var commands = [[0x8b, 0] + length]
         for i in stride(from: 0, to: blob.count, by: 256) {

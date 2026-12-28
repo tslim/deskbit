@@ -205,7 +205,7 @@ private func read(_ rows: [String]) -> [Provider] {
 }
 
 @Test func imageAnnouncementEnvelope() {
-    let command = Packets.image(Data([0x11, 0, 0]))[0]
+    let command = Packets.lzo(Data([0x11, 0, 0])).commands[0]
     #expect(command == [0x8b, 0, 14, 0, 0, 0])
     let frame = Packets.envelope(command, number: 1)
     #expect(Array(frame.prefix(11)) == [0xfe,0xef,0xaa,0x55,13,0,1,1,0,0,0])
@@ -383,8 +383,10 @@ private func read(_ rows: [String]) -> [Provider] {
     let panel = Dashboard(providers: read([row("codex",week), row("claude",week)]))
     let bitmap = panel.render(previewTime: now)
     #expect(bitmap.pixelsWide == 160 && bitmap.pixelsHigh == 128)
-    let image = try #require(panel.lossless(clock: now))
-    let packets = Packets.image(image)
+    let image = try #require(Lossless.rgb(bitmap).flatMap(Lossless.compress))
+    let live = LiveDashboard()
+    let frame = try #require(live.frame(panel, at: now))
+    let packets = try #require(live.beginUpload(frame)).commands
     let content = packets.dropFirst().flatMap { $0.dropFirst(8) }
     #expect(Array(content.prefix(7)) == [0x23,1,0,150,8,10,0])
     #expect(Data(content.dropFirst(11)) == image)

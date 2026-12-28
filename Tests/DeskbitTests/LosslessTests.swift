@@ -22,7 +22,7 @@ import Testing
         return try #require(Lossless.compress(rgb))
     }
     #expect(frames[0] != frames[1])
-    let packets = Packets.image(frames[0], alternate: frames[1])
+    let packets = Packets.lzo(frames[0], alternate: frames[1]).commands
     let bytes = packets.dropFirst().flatMap { $0.dropFirst(8) }
     #expect(Array(bytes.prefix(6)) == [35, 2, 1, 244, 8, 10])
     var i = 6
@@ -38,6 +38,7 @@ import Testing
     #expect(Lossless.compress(Data(count: 61439)) == nil)
     let live = LiveDashboard()
     let frame = try #require(live.frame(board, at: time, animated: true))
-    #expect(frame.primary == frames[0] && frame.alternate == frames[1])
+    let fallback = try #require(live.beginUpload(frame, zstd: { _ in nil }))
+    #expect(fallback.commands == packets)
     #expect(live.frame(board, at: time, animated: true) == nil)
 }

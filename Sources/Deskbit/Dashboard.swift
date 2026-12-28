@@ -21,11 +21,6 @@ struct Dashboard {
     }
 
     @MainActor
-    func lossless(clock: Date, alternate: Bool = false) -> Data? {
-        Lossless.rgb(render(previewTime: clock, alternate: alternate)).flatMap(Lossless.compress)
-    }
-
-    @MainActor
     static func canvas() -> NSBitmapImageRep? {
         NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 128,
                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,

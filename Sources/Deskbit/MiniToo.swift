@@ -87,11 +87,15 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     }
 
     private func upload(_ frame: LiveDashboard.Frame) {
+        guard let image = live?.beginUpload(frame, sleeping: sleeping) else {
+            finish("Could not encode display image.")
+            return
+        }
+        Self.log.info("MiniToo upload: \(image.codec.rawValue, privacy: .public), \(image.blob.count, privacy: .public) bytes")
         busy = true
         status = DisplayStatus(.sending, sleeping ? "Sending landscape…" : "Sending dashboard…")
         frameStarted = ProcessInfo.processInfo.systemUptime
-        packets = Packets.image(frame.primary, alternate: frame.alternate,
-                                delay: sleeping ? 1000 : 500)[...]
+        packets = image.commands[...]
         send()
     }
 
@@ -144,7 +148,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         schedule(seconds) { [weak self] in self?.finish(message) }
     }
 
-    private func finish(_ message: String, kind: DisplayStatus.Kind = .error) {
+    private func finish(_ message: String, kind: DisplayStatus.Kind = .error, transportFailure: Bool = false) {
         timeout?.cancel()
         timeout = nil
         recheckLive(at: nil)
@@ -161,7 +165,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
         packets.removeAll()
         transfer = PacketWindow()
         if let live, live.target != nil {
-            live.disconnected(at: Date())
+            live.disconnected(at: Date(), transportFailure: transportFailure)
             status = sleeping ? DisplayStatus(kind, message) : DisplayStatus(.warning, message + " Retrying in 15 seconds.")
         } else {
             live = nil
@@ -186,8 +190,8 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
             live = nil
             finish("Allow Deskbit in System Settings → Privacy & Security → Bluetooth.")
             return
-        case .poweredOff: finish("Turn on Bluetooth on your Mac."); return
-        default: finish("Bluetooth is unavailable. Try again."); return
+        case .poweredOff: finish("Turn on Bluetooth on your Mac.", transportFailure: true); return
+        default: finish("Bluetooth is unavailable. Try again.", transportFailure: true); return
         }
         if let target = live?.target,
            let device = central.retrievePeripherals(withIdentifiers: [target]).first {
@@ -249,7 +253,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral device: CBPeripheral, error: Error?) {
-        if central === radio { finish("Disconnected. Check the MiniToo screen.") }
+        if central === radio { finish("Disconnected. Check the MiniToo screen.", transportFailure: true) }
     }
 
     func peripheral(_ device: CBPeripheral, didDiscoverServices error: Error?) {
@@ -274,7 +278,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
 
     func peripheral(_ device: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         guard device === peripheral else { return }
-        guard error == nil, characteristic.isNotifying else { finish("No response channel."); return }
+        guard error == nil, characteristic.isNotifying else { finish("No response channel.", transportFailure: true); return }
         guard let live, live.remember(device.identifier, in: .standard) else {
             finish("Different MiniToo detected.")
             return
@@ -313,7 +317,7 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
                 self.liveBatchLimit = self.transfer.batchSize / 2
                 Self.log.info("Missing acknowledgement. Retrying with up to \(self.liveBatchLimit) packets.")
             }
-            self.finish("No acknowledgement. Check the display.")
+            self.finish("No acknowledgement. Check the display.", transportFailure: true)
         }
         writeNext()
     }
@@ -335,13 +339,15 @@ final class MiniToo: NSObject, ObservableObject, @preconcurrency CBCentralManage
               let bytes = characteristic.value, transfer.receive(bytes) else { return }
         if !packets.isEmpty {
             send()
-        } else if let scene = pendingScene {
+            return
+        }
+        live?.acknowledged()
+        if let scene = pendingScene {
             pendingScene = nil
             upload(scene)
         } else if allowSleep != nil {
             finish("Ambient landscape sent.", kind: .success)
-        } else if let live {
-            live.acknowledged()
+        } else if isLive {
             let duration = ProcessInfo.processInfo.systemUptime - frameStarted
             Self.log.info("MiniToo acknowledged live dashboard in \(duration, privacy: .public) seconds")
             let time = Date().formatted(date: .omitted, time: .standard)

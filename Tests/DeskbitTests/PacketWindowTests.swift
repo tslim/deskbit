@@ -4,7 +4,7 @@ import Testing
 
 @Test func announcementAndCommandsTravelAlone() {
     var transfer = PacketWindow()
-    var queue = Packets.image(Data(repeating: 1, count: 600))[...]
+    var queue = Packets.lzo(Data(repeating: 1, count: 600)).commands[...]
     let first = queue.first!
     transfer.beginBatch(&queue, limit: 2)
     #expect(transfer.take(500) == Packets.envelope(first, number: 1))
@@ -33,7 +33,7 @@ import Testing
 
 @Test func packetWindowRequiresBothRepliesAndSupportsSerialFallback() {
     var transfer = PacketWindow()
-    var queue = Packets.image(Data(repeating: 2, count: 1200)).dropFirst()
+    var queue = Packets.lzo(Data(repeating: 2, count: 1200)).commands.dropFirst()
     transfer.beginBatch(&queue, limit: 2)
     #expect(transfer.take(500) != nil)
     #expect(false == transfer.receive(Packets.ack(1)))
@@ -43,7 +43,7 @@ import Testing
     #expect(transfer.take(500) != nil)
     #expect(transfer.take(500) != nil)
     #expect(true == transfer.receive(Packets.ack(3) + Packets.ack(4)))
-    queue = Packets.image(Data(repeating: 2, count: 1200)).dropFirst()
+    queue = Packets.lzo(Data(repeating: 2, count: 1200)).commands.dropFirst()
     transfer.beginBatch(&queue, limit: 1)
     #expect(transfer.take(500) != nil)
     #expect(transfer.take(500) == nil)
@@ -53,7 +53,7 @@ import Testing
 
 @Test func fourChunksWaitForAllReplies() {
     var transfer = PacketWindow()
-    var queue = Packets.image(Data(repeating: 2, count: 1200)).dropFirst()
+    var queue = Packets.lzo(Data(repeating: 2, count: 1200)).commands.dropFirst()
     transfer.beginBatch(&queue, limit: 4)
     #expect(queue.count == 1)
     for _ in 0..<4 { #expect(transfer.take(500) != nil) }

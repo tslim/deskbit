@@ -35,14 +35,6 @@ extension Scenery {
     }
 
     @MainActor func ambient(animated: Bool) -> LiveDashboard.Frame? {
-        func encode(_ alternate: Bool) -> Data? {
-            guard let image = ambientImage(alternate: alternate),
-                  let rgb = Lossless.rgb(image) else { return nil }
-            return Lossless.compress(rgb)
-        }
-        guard let primary = encode(false) else { return nil }
-        let alternate = animated ? encode(true) : nil
-        guard !animated || alternate != nil else { return nil }
-        return LiveDashboard.Frame(primary: primary, alternate: alternate)
+        LiveDashboard.Frame(animated: animated) { ambientImage(alternate: $0) }
     }
 }

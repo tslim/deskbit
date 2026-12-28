@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 final class LiveDashboard {
     private static let displayKey = "liveMiniTooID"
@@ -25,6 +25,31 @@ final class LiveDashboard {
     struct Frame: Equatable {
         let primary: Data
         let alternate: Data?
+
+        @MainActor init?(animated: Bool, render: (Bool) -> NSBitmapImageRep?) {
+            guard let first = render(false), let primary = Lossless.rgb(first) else { return nil }
+            self.primary = primary
+            alternate = animated ? render(true).flatMap(Lossless.rgb) : nil
+            if animated && alternate == nil { return nil }
+        }
+    }
+
+    // Only a transport failure before the final ACK disables Zstd for this session.
+    private enum ZstdState { case available, uploading, disabled }
+    private var zstdState = ZstdState.available
+
+    func beginUpload(_ frame: Frame, sleeping: Bool = false,
+                     zstd: (Data) -> Data? = Zstd.compress) -> Packets.Image? {
+        let delay: UInt16 = sleeping ? 1000 : 500
+        if let alternate = frame.alternate, zstdState == .available,
+           let stream = zstd(frame.primary + alternate) {
+            zstdState = .uploading
+            return Packets.zstd(stream, delay: delay)
+        }
+        guard let primary = Lossless.compress(frame.primary) else { return nil }
+        let alternate = frame.alternate.flatMap(Lossless.compress)
+        guard frame.alternate == nil || alternate != nil else { return nil }
+        return Packets.lzo(primary, alternate: alternate, delay: delay)
     }
 
     private struct FrameKey: Equatable {
@@ -49,7 +74,10 @@ final class LiveDashboard {
         target == nil || target == device
     }
 
-    func disconnected(at now: Date) {
+    func disconnected(at now: Date, transportFailure: Bool = false) {
+        if zstdState == .uploading {
+            zstdState = transportFailure ? .disabled : .available
+        }
         lastFrame = nil
         lastImage = nil
         agentWindow = nil
@@ -64,6 +92,7 @@ final class LiveDashboard {
     }
 
     func acknowledged(at instant: ContinuousClock.Instant = .now) {
+        if zstdState == .uploading { zstdState = .available }
         restUntil = instant + .seconds(1)
     }
 
@@ -100,10 +129,8 @@ final class LiveDashboard {
                 return nil
             }
         }
-        guard let primary = dashboard.lossless(clock: now) else { return nil }
-        let alternate = animated ? dashboard.lossless(clock: now, alternate: true) : nil
-        guard !animated || alternate != nil else { return nil }
-        let frame = Frame(primary: primary, alternate: alternate)
+        guard let frame = Frame(animated: animated, render: { dashboard.render(previewTime: now, alternate: $0) })
+        else { return nil }
         lastFrame = key
         agentWindow = nil
         guard frame != lastImage else { return nil }

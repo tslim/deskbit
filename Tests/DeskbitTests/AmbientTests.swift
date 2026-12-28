@@ -12,23 +12,28 @@ import Testing
         let second = try #require(frame.alternate)
         #expect(frame.primary != second)
         distinct.insert(frame.primary)
-        #expect(scene.ambient(animated: false)?.primary == frame.primary)
-        #expect(scene.ambient(animated: false)?.alternate == nil)
+        let still = try #require(scene.ambient(animated: false))
+        #expect(still.primary == frame.primary && still.alternate == nil)
         var raw = [Data]()
         #expect(String(describing: scene.phase) == name)
         for (alternate, data) in [(false, frame.primary), (true, second)] {
             let expected = try #require(scene.ambientImage(alternate: alternate))
             #expect(expected.pixelsWide == 160 && expected.pixelsHigh == 128)
             let pixels = try #require(Lossless.rgb(expected))
-            #expect(Lossless.compress(pixels) == data)
+            #expect(pixels == data)
             raw.append(pixels)
         }
         let sky = 0..<(160 * 33 * 3)
         let village = (160 * 74 * 3)..<(160 * 101 * 3)
         #expect(raw[0][sky] != raw[1][sky])
         #expect(raw[0][village] != raw[1][village])
-        let packets = Packets.image(frame.primary, alternate: second, delay: 1000)
-        #expect(packets[1].dropFirst(8).starts(with: [0x23, 2, 3, 0xe8]))
+        let image = try #require(LiveDashboard().beginUpload(frame, sleeping: true, zstd: { _ in nil }))
+        let streams = try raw.map { try #require(Lossless.compress($0)) }
+        #expect(image.commands == Packets.lzo(streams[0], alternate: streams[1], delay: 1000).commands)
+        #expect(image.blob.starts(with: [0x23, 2, 3, 0xe8]))
+        let single = try #require(LiveDashboard().beginUpload(still, sleeping: true))
+        #expect(single.commands == Packets.lzo(streams[0]).commands)
+        #expect(single.blob.starts(with: [0x23, 1, 0, 150, 8, 10, 0]))
     }
     #expect(distinct.count == 4)
 }

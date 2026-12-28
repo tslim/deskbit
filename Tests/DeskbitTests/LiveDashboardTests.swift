@@ -8,18 +8,18 @@ import Testing
     let first = try #require(Readings.date("2026-12-16T15:59:59Z"))
     let next = first.addingTimeInterval(1)
     let frame = try #require(live.frame(dashboard, at: first))
-    #expect(frame.primary == dashboard.lossless(clock: first))
+    #expect(frame.primary == Lossless.rgb(dashboard.render(previewTime: first)))
     #expect(live.frame(dashboard, at: first) == nil)
     let midnight = try #require(live.frame(dashboard, at: next))
     #expect(midnight != frame)
-    #expect(midnight.primary == dashboard.lossless(clock: next))
+    #expect(midnight.primary == Lossless.rgb(dashboard.render(previewTime: next)))
     #expect(live.frame(dashboard, at: next.addingTimeInterval(59)) == nil)
 
     let wake = next.addingTimeInterval(3600)
     let updated = Dashboard(providers: [Provider(id: "codex", percent: 50, reset: nil)])
     let latest = try #require(live.frame(updated, at: wake))
-    #expect(latest.primary == updated.lossless(clock: wake))
-    #expect(latest.primary != dashboard.lossless(clock: wake))
+    #expect(latest.primary == Lossless.rgb(updated.render(previewTime: wake)))
+    #expect(latest.primary != Lossless.rgb(dashboard.render(previewTime: wake)))
     #expect(live.frame(updated, at: wake) == nil)
     #expect(live.frame(updated, at: next) != nil)
 }
@@ -59,7 +59,7 @@ import Testing
     #expect(live.frame(dashboard, at: now, instant: deadline - .milliseconds(1)) == nil)
     #expect(live.recheckAt == deadline)
     let frame = try #require(live.frame(dashboard, at: now, instant: deadline))
-    #expect(frame.primary == dashboard.lossless(clock: now))
+    #expect(frame.primary == Lossless.rgb(dashboard.render(previewTime: now)))
     #expect(live.recheckAt == nil)
 
     dashboard.agents[1] = Agent(id: "renamed", phase: .running, timestamp: now.addingTimeInterval(1))
@@ -88,23 +88,25 @@ import Testing
     #expect(live.frame(Dashboard(), at: now, instant: start + .milliseconds(3750)) != nil)
 }
 
-@Test @MainActor func changesDuringUploadWaitOneSecondFromTheFinalAck() throws {
+@Test(arguments: [false, true]) @MainActor
+func changesDuringUploadWaitOneSecondFromTheFinalAck(animated: Bool) throws {
     let live = LiveDashboard()
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let start = ContinuousClock.now
     let ack = start + .milliseconds(2170)
     let ready = ack + .seconds(1)
-    #expect(live.frame(Dashboard(), at: now, instant: start) != nil)
+    let first = try #require(live.frame(Dashboard(), at: now, animated: animated, instant: start))
+    #expect(live.beginUpload(first)?.codec == (animated ? .zstd : .lzo))
     live.observeAgents([.running: 1], at: start + .milliseconds(200))
     live.acknowledged(at: ack)
     var board = Dashboard(agents: [Agent(id: "work", phase: .blocked, timestamp: now)])
-    #expect(live.frame(board, at: now, instant: ack + .milliseconds(400)) == nil)
+    #expect(live.frame(board, at: now, animated: animated, instant: ack + .milliseconds(400)) == nil)
     #expect(live.recheckAt == ready)
     board.agents = [Agent(id: "work", phase: .waiting, timestamp: now)]
-    #expect(live.frame(board, at: now, instant: ready - .milliseconds(1)) == nil)
+    #expect(live.frame(board, at: now, animated: animated, instant: ready - .milliseconds(1)) == nil)
     #expect(live.recheckAt == ready)
-    let frame = try #require(live.frame(board, at: now, instant: ready))
-    #expect(frame.primary == board.lossless(clock: now))
+    let frame = try #require(live.frame(board, at: now, animated: animated, instant: ready))
+    #expect(frame.primary == Lossless.rgb(board.render(previewTime: now)))
     #expect(live.recheckAt == nil)
 }
 
@@ -151,7 +153,7 @@ import Testing
     let before = try #require(session.frame(board, at: now))
     let after = try #require(session.frame(board, at: reset))
     #expect(before != after)
-    #expect(after.primary == Dashboard().lossless(clock: reset))
+    #expect(after.primary == Lossless.rgb(Dashboard().render(previewTime: reset)))
 }
 
 @Test @MainActor func liveUpdatesOnlyVisibleProviderAndMeetingChanges() {
@@ -186,7 +188,7 @@ import Testing
     #expect(active != soon)
     #expect(live.frame(board, at: end.addingTimeInterval(-1)) == nil)
     let finished = try #require(live.frame(board, at: end))
-    #expect(finished.primary == Dashboard().lossless(clock: end))
+    #expect(finished.primary == Lossless.rgb(Dashboard().render(previewTime: end)))
 }
 
 @Test @MainActor func agentWatcherSeesAtomicUpdatesAndDismissal() async throws {

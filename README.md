@@ -66,7 +66,7 @@ The previews use sample data and local times in Kota Kinabalu on 16 December. Th
 
 ## Requirements
 
-- A Mac with Swift 6 command line tools and [Homebrew](https://brew.sh/). Deskbit targets macOS 14 or later. The Homebrew LZO library must also support your macOS version. Some builds require macOS 15 or later.
+- A Mac with Swift 6 command line tools and [Homebrew](https://brew.sh/). Deskbit targets macOS 14 or later. The Homebrew LZO and Zstd libraries must also support your macOS version. Some builds require macOS 15 or later.
 - A Divoom MiniToo and Bluetooth access for live updates. Neither is necessary for the Mac preview.
 - Optional: the CodexBar CLI for usage, `gog` for Google Calendar, and Pi, Superego or another coding agent for session status. The clock and landscape work without them.
 
@@ -77,7 +77,7 @@ If you are updating Deskbit, quit it first. Move the old app out of `~/Applicati
 From the repository root, run:
 
 ```sh
-brew install pkgconf lzo
+brew install pkgconf lzo zstd
 scripts/build.sh
 mkdir -p "$HOME/Applications"
 ditto .build/Deskbit.app "$HOME/Applications/Deskbit.app"
@@ -188,7 +188,7 @@ Other agents can [report session status from the command line](docs/development.
 
 ```text
 CodexBar ─────────────┐
-Google Calendar (gog) ├──→ Deskbit → 160 × 128 image → LZO → Bluetooth LE → MiniToo
+Google Calendar (gog) ├──→ Deskbit → 160 × 128 frames → Zstd or LZO → Bluetooth LE → MiniToo
 Local agent reports ──┘
 ```
 
@@ -200,6 +200,8 @@ Local agent reports ──┘
 | Agent status | When a report changes or a tracked Pi process or Superego daemon exits |
 | Landscape | At dawn, daylight, sunset and night in Kota Kinabalu when **Time of day** is **Automatic** |
 | Animation | The MiniToo loops two frames locally. No continuous Bluetooth stream is necessary. |
+
+Deskbit compresses both animation frames together with Zstd. If it can’t encode or verify the result, it sends the same two frames using LZO. If a Zstd upload loses its connection or an acknowledgement times out, Deskbit uses LZO after reconnecting for the rest of that live session. Still images always use LZO.
 
 Deskbit skips duplicate images. For the MiniToo, it groups agent count changes for 750 ms from the first change and waits at least one second after each acknowledged live transfer before starting another. These waits overlap. The Mac preview and menu bar don’t wait for Bluetooth.
 
@@ -235,8 +237,9 @@ See the [developer guide](docs/development.md) for tests, command-line examples,
 ## Credits and references
 
 - [Mount Kinabalu from Kundasang](https://commons.wikimedia.org/wiki/File:Kinabalu_Sabah_Borneo_Kampong_Kundasang_panorama_2.jpg), a reference for the pixel art
-- [LZO](https://www.oberhumer.com/opensource/lzo/) for lossless compression. The app includes the library and its license.
+- [Zstd](https://facebook.github.io/zstd/) and [LZO](https://www.oberhumer.com/opensource/lzo/) for lossless compression. The app includes both libraries and their licenses.
 - [MiniToo Bluetooth Low Energy packets and JPEG transfers](https://github.com/neon9809/hermes-minitoo/blob/main/references/protocol.md)
+- [MiniToo Zstd animation format](https://github.com/psiberfunk/minitoo-toolbox-macos/blob/5b5246b27b00597e376a31fe92748b434b538e09/PROTOCOL.md#L278-L311)
 - [Lossless MiniToo frames](https://github.com/sirnugget11/divoom-minitoo-dotnet/blob/main/docs/live-streaming-without-spinner-or-checkerboard.md)
 - [MiniToo live animation format](https://github.com/bugzmanov/divoom-minitoo/blob/main/FINDINGS.md#8i-live-status-animation-via-spp_app_new_gif_cmd2020-0x8b--works)
 - [Codex and Claude icons from LobeHub](https://github.com/lobehub/lobe-icons)
