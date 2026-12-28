@@ -125,7 +125,7 @@ struct Panel: View {
                         Spacer()
                         Button("Dismiss") {
                             do {
-                                try Agents.local.update(agent.id, "clear")
+                                try Agents.local.dismiss(agent)
                                 panel.failure = ""
                             } catch { panel.failure = "Cannot dismiss session." }
                         }

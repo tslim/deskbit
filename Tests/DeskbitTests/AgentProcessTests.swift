@@ -44,6 +44,38 @@ private func writeRecord(_ directory: URL, id: String, pid: pid_t, phase: Phase 
     #expect(store.read(now: now.addingTimeInterval(90000)) == [live])
 }
 
+@Test func dismissOnlyClearsTheDisplayedFailure() throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? files.removeItem(at: folder) }
+    let store = Agents(directory: folder)
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    let id = "superego-retry"
+    let now = Date()
+    try writeRecord(folder, id: id, pid: getpid(), phase: .failed, date: now)
+    let displayed = try #require(store.read().first)
+
+    for phase in [Phase.running, .blocked, .waiting] {
+        try writeRecord(folder, id: id, pid: getpid(), phase: phase, date: now)
+        let retry = try #require(store.read().first)
+        try store.dismiss(displayed)
+        try store.dismiss(retry)
+        #expect(store.read() == [retry])
+    }
+    // Same ID, phase and timestamp, but a different owner.
+    try store.update(id, "failed", now: now)
+    try store.dismiss(displayed)
+    #expect(store.read() == [Agent(id: id, phase: .failed, timestamp: now)])
+
+    try writeRecord(folder, id: id, pid: getpid(), phase: .failed, date: now.addingTimeInterval(0.001))
+    let latest = try #require(store.read().first)
+    try store.dismiss(displayed)
+    #expect(store.read() == [latest])
+    try store.dismiss(latest)
+    #expect(store.read().isEmpty)
+    try store.dismiss(latest)
+}
+
 @Test(arguments: ["pi", "superego"])
 @MainActor func processExitClearsOnlyItsOwnSessions(prefix: String) async throws {
     let files = FileManager.default

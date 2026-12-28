@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { defineDaemonExtension, type ThreadInfo } from "superego";
@@ -13,6 +13,7 @@ function phase(thread: ThreadInfo): Phase | null {
     }
     const { state } = thread.status;
     if (state === "working") return "running";
+    if (thread.snoozed) return null;
     if (state === "blocked") return "blocked";
     // A quiet lane's parent hears the result, but not in place of a user's answer.
     if (thread.quiet) return null;
@@ -77,8 +78,10 @@ export default defineDaemonExtension({
         }
 
         function report(id: string, next: Phase | null): void {
-            // A failure dismissed in Deskbit stays dismissed until the next transition.
-            if ((published.get(id) ?? null) === next) return;
+            if ((published.get(id) ?? null) === next) {
+                // Repair missing reports, but respect a dismissed failure until the next transition.
+                if (!next || next === "failed" || existsSync(join(directory, id + ".json"))) return;
+            }
             try {
                 publish(directory, id, next);
                 if (next === null) published.delete(id);
@@ -139,7 +142,7 @@ export default defineDaemonExtension({
             }
         }
 
-        // Seen replies, answered prompts and the Settings switch have no matching thread hooks.
+        // Snoozes, seen replies, answered prompts and the Settings switch have no matching thread hooks.
         void reconcile();
         const timer = setInterval(reconcile, 3000);
         timer.unref();

@@ -172,9 +172,9 @@ In **Settings → General**, click **Install** next to **Superego extension**. S
 
 - **Blocked** (`?`): Superego needs an answer, permission or sign-in. A board with outstanding requests can also show as blocked.
 - **Waiting** (speech bubble): a reply is unread. Open the thread in Superego to clear it.
-- **Failed** (red triangle): open the failed thread or dismiss the alert in Deskbit.
+- **Failed** (red triangle): **Dismiss** in Deskbit hides the alert for the current Superego daemon session. Open the failed thread in Superego to clear the alert across restarts.
 
-Deskbit counts active local threads, including running lanes. Lanes that report results to their parent don't produce separate completion alerts. After you answer a request or read a reply, allow about three seconds for the display to catch up.
+Deskbit counts active local threads, including running lanes. Lanes that report results to their parent don't produce separate completion alerts. Snoozed threads still count as working while they run, but Deskbit hides their alerts until they wake. Allow about three seconds for the display to catch up after changes in Superego.
 
 ### Pi and other coding agents
 

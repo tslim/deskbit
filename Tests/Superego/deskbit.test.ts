@@ -124,6 +124,25 @@ it("counts active lanes but not quiet results, and only counts each board once",
     phases("blocked");
 });
 
+it("keeps work visible during snooze and restores pending alerts on wake", async () => {
+    const ask = thread("ask", "blocked");
+    const reply = thread("reply", "done");
+    const threads = [thread("work", "working"), ask, reply,
+        thread("failure", "error"), thread("board", "idle", { facts: { waiting: 1 } })];
+    const { hooks, list } = await session(threads);
+    phases("running", "blocked", "waiting", "failed", "blocked");
+    const snoozed = { at: Date.now() };
+    list.mockResolvedValue(threads.map(t => ({ ...t, snoozed })));
+    await poll();
+    phases("running");
+    hooks.blocked!({ ...ask, snoozed });
+    hooks.turnEnd!({ ...reply, snoozed });
+    phases("running");
+    list.mockResolvedValue(threads);
+    await poll();
+    phases("running", "blocked", "waiting", "failed", "blocked");
+});
+
 it("retains reports across a failed list and retries a failed write", async () => {
     const working = thread("a", "working");
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -143,6 +162,20 @@ it("retains reports across a failed list and retries a failed write", async () =
     } finally {
         warning.mockRestore();
     }
+});
+
+it("restores missing unchanged reports except for dismissed failures", async () => {
+    await session([thread("a", "working"), thread("b", "blocked"), thread("c", "done"), thread("d", "error")]);
+    phases("running", "blocked", "waiting", "failed");
+    for (const file of readdirSync(directory)) rmSync(join(directory, file));
+    await poll();
+    phases("running", "blocked", "waiting");
+    const restored = records();
+    await poll();
+    expect(records()).toEqual(restored);
+    close!();
+    await session([thread("d", "error")]);
+    phases("failed");
 });
 
 it("leaves dismissed failures alone until a new turn", async () => {

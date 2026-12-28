@@ -30,6 +30,24 @@ import Testing
     #expect(store.read(now: now).map(\.id) == ["actual"])
 }
 
+@Test func dismissalSkipsAReplacedLinkButExplicitClearStillUnlinksIt() throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? files.removeItem(at: folder) }
+    let store = Agents(directory: folder)
+    try store.update("a", "failed")
+    let failure = try #require(store.read().first)
+    let report = folder.appendingPathComponent("a.json")
+    let target = folder.appendingPathComponent("other")
+    try files.moveItem(at: report, to: target)
+    try files.createSymbolicLink(at: report, withDestinationURL: target)
+    try store.dismiss(failure)
+    #expect(files.fileExists(atPath: report.path))
+    try store.update("a", "clear")
+    #expect(!files.fileExists(atPath: report.path))
+    #expect(files.fileExists(atPath: target.path))
+}
+
 @Test func clearingAnAgentNeverDeletesADirectory() throws {
     let files = FileManager.default
     let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
