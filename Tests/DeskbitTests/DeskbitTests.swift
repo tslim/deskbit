@@ -181,6 +181,29 @@ private func read(_ rows: [String]) -> [Provider] {
     #expect(throws: Agents.Fault.invalidEvent) { try agents.update("c", "idle") }
 }
 
+@Test func blockedAgentsNeedAttentionAndFailuresTakeMenuPriority() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = Agents(directory: folder)
+    func panel() -> Dashboard { Dashboard(agents: store.read()) }
+    #expect(panel().menuIcon == .idle)
+    try store.update("a", "running")
+    #expect(panel().menuIcon == .working)
+    try store.update("b", "waiting")
+    #expect(panel().menuIcon == .attention)
+    try store.update("c", "blocked")
+    #expect(panel().agentCounts == [.running: 1, .waiting: 1, .blocked: 1])
+    #expect(panel().attention == 2)
+    #expect(panel().menuIcon == .blocked)
+    try store.update("a", "failed")
+    #expect(panel().attention == 3)
+    #expect(panel().menuIcon == .attention)
+    try store.update("a", "clear")
+    try store.update("c", "running")
+    #expect(panel().attention == 1)
+    #expect(panel().menuIcon == .attention)
+}
+
 @Test func imageAnnouncementEnvelope() {
     let command = Packets.image(Data([0x11, 0, 0]))[0]
     #expect(command == [0x8b, 0, 14, 0, 0, 0])
@@ -331,6 +354,28 @@ private func read(_ rows: [String]) -> [Provider] {
     #expect(Set(icons).count == Phase.allCases.count)
     for (i, expected) in icons.enumerated() {
         #expect(try icon(Phase.allCases, x: 8 + (148 / Phase.allCases.count)*i) == expected)
+    }
+}
+
+@Test @MainActor func fourAgentCountsStayInsideTheirColumns() throws {
+    let agents = Phase.allCases.flatMap { phase in
+        (0..<888).map { Agent(id: "\(phase)-\($0)", phase: phase, timestamp: now) }
+    }
+    let rgb = try #require(Lossless.rgb(Dashboard(agents: agents).render(previewTime: now)))
+    func column(_ x: Int) -> [UInt8] {
+        (110..<125).flatMap { y in
+            let start = (y * 160 + x) * 3
+            return rgb[start..<(start + 3)]
+        }
+    }
+    // Same digits in every column, with a clear pixel before the next icon.
+    let first = (23..<45).map(column)
+    let blank = column(0)
+    #expect(first.contains { $0 != blank })
+    for index in 0..<4 {
+        let x = 8 + 37 * index
+        #expect(((x + 15)..<(x + 37)).map(column) == first)
+        #expect(column(x + 36) == blank)
     }
 }
 

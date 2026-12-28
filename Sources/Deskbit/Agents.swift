@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 enum Phase: String, Codable, CaseIterable {
-    case running, waiting, failed
+    case running, waiting, blocked, failed
 }
 
 struct Agent: Codable, Identifiable, Equatable {
@@ -69,7 +69,7 @@ struct Agents {
         let age = now.timeIntervalSince(agent.timestamp)
         guard age > -60 else { return nil }
         if let pid = agent.pid {
-            guard pid > 1, agent.id.hasPrefix("pi-") else { return nil }
+            guard pid > 1, agent.id.hasPrefix("pi-") || agent.id.hasPrefix("superego-") else { return nil }
             switch owner(pid, at: agent.timestamp) {
             case .alive:
                 return agent

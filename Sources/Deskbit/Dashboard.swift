@@ -158,16 +158,22 @@ struct Dashboard {
             let counts = agentCounts
             let states = Phase.allCases.filter { counts[$0] != nil }
             let spacing = 148 / states.count
+            let offset = states.count == 4 ? 18 : 21
+            let available = spacing - offset
             let size: CGFloat = states.count == 2 ? 10 : 11
-            let font = NSFont.systemFont(ofSize: size, weight: .bold)
             for (index, state) in states.enumerated() {
                 let x = 8 + index * spacing
                 image("agent-" + state.rawValue, x, y-7, 15, 15)
                 let count = String(counts[state, default: 0])
                 let name = state == .running ? "working" : state.rawValue
                 let label = count + " " + name
-                let fits = (label as NSString).size(withAttributes: [.font: font]).width <= CGFloat(spacing - 21)
-                text(fits ? label : count, x+21, y, size, cream)
+                if labelWidth(label, size: size) <= available {
+                    text(label, x+offset, y, size, cream)
+                } else {
+                    let width = labelWidth(count, size: size)
+                    let scale = min(1, CGFloat(available - 2) / CGFloat(width))
+                    text(count, x+offset, y, size * scale, cream)
+                }
             }
         }
         return canvas

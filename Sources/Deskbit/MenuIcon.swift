@@ -1,7 +1,16 @@
 import AppKit
 
+extension Dashboard {
+    var menuIcon: MenuIcon {
+        if agents.contains(where: { $0.phase == .failed }) { return .attention }
+        if agents.contains(where: { $0.phase == .blocked }) { return .blocked }
+        if agents.contains(where: { $0.phase == .waiting }) { return .attention }
+        return agents.isEmpty ? .idle : .working
+    }
+}
+
 enum MenuIcon: CaseIterable {
-    case idle, working, attention
+    case idle, working, blocked, attention
 
     private var pixels: [String] {
         switch self {
@@ -9,6 +18,8 @@ enum MenuIcon: CaseIterable {
             return ["#####.", "######", "##..##", "##..##", "##..##", "######", "#####."]
         case .working:
             return ["##.......", ".##......", "..##.....", "...##....", "..##.....", ".##..####", "##...####"]
+        case .blocked:
+            return [".######.", "##....##", ".....###", "...###..", "...##...", "........", "...##..."]
         case .attention:
             return ["####", "####", ".##.", ".##.", "....", ".##.", ".##."]
         }

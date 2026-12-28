@@ -72,7 +72,7 @@ struct DeskbitApp: App {
             Panel(monitor: monitor, link: monitor.link)
         } label: {
             let pending = monitor.dashboard.attention
-            let icon: MenuIcon = pending > 0 ? .attention : (monitor.dashboard.agents.isEmpty ? .idle : .working)
+            let icon = monitor.dashboard.menuIcon
             Image(nsImage: icon.image).accessibilityLabel("Deskbit")
             if pending > 0 { Text("\(pending)") }
             else if !monitor.dashboard.agents.isEmpty { Text("\(monitor.dashboard.agents.count)") }

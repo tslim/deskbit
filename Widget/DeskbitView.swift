@@ -108,17 +108,24 @@ struct DeskbitView: View {
     private var iconSize: CGFloat { large ? 30 : 16 }
     private var rowSpacing: CGFloat { large ? 12 : 10 }
 
+    private func sessionGap(_ phases: Int) -> CGFloat {
+        if large && phases < 3 { return 8 }
+        if !large && phases == 4 { return 2 }
+        return 4
+    }
+
     private var rows: some View {
         VStack(alignment: .leading, spacing: rowSpacing) {
-            let phases = [content.working, content.waiting, content.failed].filter { $0 > 0 }.count
+            let phases = [content.working, content.waiting, content.blocked, content.failed].filter { $0 > 0 }.count
             if phases > 0 {
-                HStack(spacing: large && phases < 3 ? 16 : 8) {
+                HStack(spacing: 2 * sessionGap(phases)) {
                     sessions(content.working, "running", "working", phases)
                     sessions(content.waiting, "waiting", "waiting", phases)
+                    sessions(content.blocked, "blocked", "blocked", phases)
                     sessions(content.failed, "failed", "failed", phases)
                 }
                 .font(.system(size: large ? (phases == 3 ? 14 : 20) : 12, weight: .bold))
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(phases == 4 ? 0.6 : 0.75)
             }
             if !content.providers.isEmpty {
                 Grid(alignment: .trailing, horizontalSpacing: large ? 10 : 5, verticalSpacing: rowSpacing) {
@@ -145,14 +152,15 @@ struct DeskbitView: View {
     @ViewBuilder private func sessions(_ count: Int, _ icon: String, _ label: String, _ phases: Int) -> some View {
         if count > 0 {
             let size = phases == 3 ? min(iconSize, 22) : iconSize
-            HStack(spacing: large && phases < 3 ? 8 : 4) {
+            HStack(spacing: sessionGap(phases)) {
                 art("agent-" + icon).frame(width: size, height: size)
-                if large || phases < 3 {
+                if phases <= (large ? 3 : 2) {
                     Text("\(count) \(label)")
                 } else {
                     Text("\(count)")
                 }
             }
+            .frame(maxWidth: phases == 4 ? .infinity : nil, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(count) \(label)")
         }

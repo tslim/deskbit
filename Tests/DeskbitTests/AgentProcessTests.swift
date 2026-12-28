@@ -3,8 +3,8 @@ import Foundation
 import Testing
 @testable import Deskbit
 
-private func writePi(_ directory: URL, id: String, pid: pid_t, date: Date = Date()) throws {
-    let text = #"{"id":"\#(id)","phase":"waiting","timestamp":\#(date.timeIntervalSinceReferenceDate),"pid":\#(pid)}"#
+private func writeRecord(_ directory: URL, id: String, pid: pid_t, phase: Phase = .waiting, date: Date = Date()) throws {
+    let text = #"{"id":"\#(id)","phase":"\#(phase.rawValue)","timestamp":\#(date.timeIntervalSinceReferenceDate),"pid":\#(pid)}"#
     try Data(text.utf8).write(to: directory.appendingPathComponent(id + ".json"), options: .atomic)
 }
 
@@ -15,17 +15,37 @@ private func writePi(_ directory: URL, id: String, pid: pid_t, date: Date = Date
     defer { try? files.removeItem(at: folder) }
     try store.update("legacy", "waiting")
     let now = Date()
-    try writePi(folder, id: "pi-current", pid: getpid(), date: now)
-    try writePi(folder, id: "pi-reused", pid: getpid(), date: Date(timeIntervalSince1970: 1))
-    try writePi(folder, id: "pi-invalid", pid: 0)
+    try writeRecord(folder, id: "pi-current", pid: getpid(), date: now)
+    try writeRecord(folder, id: "pi-reused", pid: getpid(), date: Date(timeIntervalSince1970: 1))
+    try writeRecord(folder, id: "pi-invalid", pid: 0)
     #expect(Set(store.read(now: now).map(\.id)) == ["legacy", "pi-current"])
     #expect(!files.fileExists(atPath: folder.appendingPathComponent("pi-reused.json").path))
     #expect(store.read(now: now.addingTimeInterval(90000)).map(\.id) == ["pi-current"])
-    try writePi(folder, id: "pi-future", pid: getpid(), date: now.addingTimeInterval(3600))
+    try writeRecord(folder, id: "pi-future", pid: getpid(), date: now.addingTimeInterval(3600))
     #expect(Set(store.read(now: now).map(\.id)) == ["legacy", "pi-current"])
 }
 
-@Test @MainActor func processExitClearsOnlyItsOwnSessions() async throws {
+@Test func verifiedSuperegoSessionsOutlastLegacyRecordsButOtherPrefixesCannotClaimAPID() throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let store = Agents(directory: folder)
+    defer { try? files.removeItem(at: folder) }
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    let now = Date()
+    let live = Agent(id: "superego-active", phase: .blocked, timestamp: now, pid: getpid())
+    try writeRecord(folder, id: live.id, pid: getpid(), phase: .blocked, date: now)
+    try writeRecord(folder, id: "superego-reused", pid: getpid(), date: Date(timeIntervalSince1970: 1))
+    try writeRecord(folder, id: "superego-invalid", pid: 1)
+    for id in ["unrelated", "superegoX", "not-superego-a"] {
+        try writeRecord(folder, id: id, pid: getpid())
+    }
+    #expect(store.read(now: now) == [live])
+    #expect(!files.fileExists(atPath: folder.appendingPathComponent("superego-reused.json").path))
+    #expect(store.read(now: now.addingTimeInterval(90000)) == [live])
+}
+
+@Test(arguments: ["pi", "superego"])
+@MainActor func processExitClearsOnlyItsOwnSessions(prefix: String) async throws {
     let files = FileManager.default
     let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? files.removeItem(at: folder) }
@@ -36,8 +56,10 @@ private func writePi(_ directory: URL, id: String, pid: pid_t, date: Date = Date
     try child.run()
     defer { if child.isRunning { child.terminate() } }
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
-    try writePi(folder, id: "pi-active", pid: getpid())
-    for id in ["pi-a", "pi-b"] { try writePi(folder, id: id, pid: child.processIdentifier) }
+    try writeRecord(folder, id: "pi-active", pid: getpid())
+    for id in ["\(prefix)-a", "\(prefix)-b"] {
+        try writeRecord(folder, id: id, pid: child.processIdentifier)
+    }
     let initial = store.read()
     try #require(initial.count == 3)
     var remaining: [String] = []
@@ -55,7 +77,7 @@ private func writePi(_ directory: URL, id: String, pid: pid_t, date: Date = Date
     #expect(remaining == ["pi-active"])
     #expect(try files.contentsOfDirectory(atPath: folder.path) == ["pi-active.json"])
 
-    try writePi(folder, id: "pi-orphan", pid: child.processIdentifier)
+    try writeRecord(folder, id: "\(prefix)-orphan", pid: child.processIdentifier)
     #expect(Agents(directory: folder).read().map(\.id) == ["pi-active"])
-    #expect(!files.fileExists(atPath: folder.appendingPathComponent("pi-orphan.json").path))
+    #expect(!files.fileExists(atPath: folder.appendingPathComponent("\(prefix)-orphan.json").path))
 }

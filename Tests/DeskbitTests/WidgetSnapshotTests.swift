@@ -5,7 +5,7 @@ import Testing
 @Test func widgetSnapshotContainsOnlyDisplayData() throws {
     let now = Date(timeIntervalSinceReferenceDate: 800000000)
     let start = now.addingTimeInterval(60)
-    let agents = [Phase.running, .running, .waiting, .failed].map {
+    let agents = [Phase.running, .running, .waiting, .blocked, .failed].map {
         Agent(id: "private-id", phase: $0, timestamp: now, pid: 12345)
     }
     let meeting = MeetingSlot([Meeting(start: start, title: "private-meeting"),
@@ -14,12 +14,28 @@ import Testing
     let snapshot = WidgetSnapshot(date: now, content: .init(dashboard: dashboard, at: now))
     #expect(snapshot.content.working == 2)
     #expect(snapshot.content.waiting == 1)
+    #expect(snapshot.content.blocked == 1)
     #expect(snapshot.content.failed == 1)
     #expect(snapshot.content.meeting?.title == "2 events")
     let encoded = String(decoding: try JSONEncoder().encode(snapshot), as: UTF8.self)
     #expect(!encoded.contains("private-"))
     #expect(!encoded.contains("pid"))
     #expect(WidgetSnapshot.Content(dashboard: Dashboard(), at: now).isEmpty)
+}
+
+@Test func widgetKeepsBlockedSessionsSeparateAndDefaultsLegacyCountsToZero() throws {
+    let legacy = Data(#"{"date":0,"content":{"working":2,"waiting":1,"failed":3,"providers":[]}}"#.utf8)
+    let previous = try JSONDecoder().decode(WidgetSnapshot.self, from: legacy)
+    #expect(previous.content == .init(working: 2, waiting: 1, blocked: 0, failed: 3))
+
+    let now = Date()
+    let snapshot = WidgetSnapshot(date: now, content: .init(blocked: 2))
+    let saved = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+    #expect(!saved.visible(at: now).isEmpty)
+    #expect(saved.visible(at: now).blocked == 2)
+    #expect(saved.visible(at: now, clockOnly: true).isEmpty)
+    #expect(saved.visible(at: now.addingTimeInterval(WidgetSnapshot.lifetime)).isEmpty)
+    #expect(saved.needsUpdate(.init(waiting: 2), at: now))
 }
 
 @Test func widgetHidesTomorrowFromAnOlderSnapshot() {
