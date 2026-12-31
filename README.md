@@ -33,7 +33,7 @@ When your Mac sleeps, Deskbit tries to show the landscape alone. This happens au
 
 In **Settings → Display → Landscape**, choose **Kundasang** for the pastures below Mount Kinabalu or **Tanjung Aru** for the beach. Kundasang is the default. Switching landscapes does not change your time-of-day setting.
 
-The MiniToo and widgets use the same artwork. As rows appear on the MiniToo, they cover the foreground without stretching the scene.
+The MiniToo and widgets use the same artwork. Data rows sit on a translucent scrim so the landscape stays visible underneath.
 
 Under **Time of day**, choose **Automatic** to follow the sun in Kota Kinabalu. Deskbit calculates the times offline. The sunrise and sunset scenes each last about 50 minutes. The exact times change throughout the year.
 
@@ -111,8 +111,8 @@ To check the connection without changing the screen, use **Find MiniToo** while 
 All three sizes use the MiniToo dashboard’s pixel clock and date. The 24-hour time and the date use your Mac’s time zone.
 
 - **Small** shows the clock and date over your selected landscape.
-- **Medium** puts weekly usage, reset countdowns, agent counts, and the current or next meeting beside the clock.
-- **Large** shows a full-width panorama above labeled agent counts, longer usage bars, and the current or next meeting. The landscape expands as rows disappear. Deskbit crops the artwork to fit without stretching it.
+- **Medium** puts weekly usage, reset countdowns, agent counts, and the current or next meeting beside the clock, over the same landscape.
+- **Large** shows a full-width panorama with labeled agent counts, longer usage bars, and the current or next meeting overlaid at the bottom. Deskbit crops the artwork to fit without stretching it.
 
 Choose **Dashboard** in **Settings → Display → Display mode** to show data on the medium and large widgets. **Clock and date** hides the rows on both. **Live updates** controls the MiniToo only.
 
@@ -122,7 +122,7 @@ Keep Deskbit running for fresh data. macOS schedules widget updates, so the widg
 
 ![12:11 on 16 December: two agents working, 39% of the weekly Codex quota used, reset in 3 days and 6 hours, and Design review at 14:00](docs/previews/dashboard-guide.png)
 
-- **Usage:** Blue is Codex. Orange is Claude. Each eight-segment bar shows the percentage **used**, not the amount left. The countdown belongs to that same weekly limit. If the provider gives no reset time, only the bar and percentage appear.
+- **Usage:** Blue is Codex. Orange is Claude. White is Cursor. Each eight-segment bar shows the percentage **used**, not the amount left. The countdown belongs to that same limit (weekly for Codex and Claude, monthly for Cursor). If the provider gives no reset time, only the bar and percentage appear.
 - **Agent activity:** The terminal icon means **Working**. A `?` means **Blocked**: the agent needs your input. A speech bubble means **Waiting**, for example when a reply is unread. A red triangle means **Failed**. Check the session, then click **Dismiss** in Deskbit to clear the failure.
 - **Calendar:** The row shows the start time in 24-hour format. At 15 minutes before the meeting, it switches to a countdown. During the meeting, the time left appears in green.
 

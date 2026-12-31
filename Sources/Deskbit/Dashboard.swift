@@ -49,12 +49,14 @@ struct Dashboard {
             picture.draw(in: NSRect(x: x, y: 128-y-h, width: w, height: h))
         }
         func text(_ s: String, _ x: Int, _ y: Int, _ size: CGFloat, _ ink: Int, right: Bool = false) {
-            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: .bold),
-                                                       .foregroundColor: color(ink)]
+            let font = NSFont.systemFont(ofSize: size, weight: .bold)
             let t = NSString(string: s)
-            let bounds = t.size(withAttributes: attrs)
-            t.draw(at: NSPoint(x: CGFloat(x) - (right ? ceil(bounds.width) : 0),
-                               y: CGFloat(128-y) - round(bounds.height / 2)), withAttributes: attrs)
+            let bounds = t.size(withAttributes: [.font: font])
+            let origin = NSPoint(x: CGFloat(x) - (right ? ceil(bounds.width) : 0),
+                                 y: CGFloat(128-y) - round(bounds.height / 2))
+            t.draw(at: NSPoint(x: origin.x + 1, y: origin.y - 1),
+                   withAttributes: [.font: font, .foregroundColor: color(0x241c39)])
+            t.draw(at: origin, withAttributes: [.font: font, .foregroundColor: color(ink)])
         }
 
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
@@ -63,7 +65,17 @@ struct Dashboard {
         let visible = activeProviders(at: previewTime).prefix(3)
         let meetingTime = meeting?.timeLabel(at: previewTime)
         let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meetingTime == nil ? 0 : 1)
-        _ = sky.draw(alternate: alternate, rows: rows)
+        _ = sky.draw(alternate: alternate)
+        if rows > 0 {
+            let band = visible.count * 20 + (agents.isEmpty ? 0 : 20) + (meetingTime == nil ? 0 : 21)
+            // Keep the landscape visible under the data with a translucent scrim.
+            for i in 0..<5 {
+                NSColor(srgbRed: 24/255, green: 25/255, blue: 52/255, alpha: CGFloat(i + 1) / 5 * 0.62).setFill()
+                NSRect(x: 0, y: CGFloat(band + 4 - i), width: 160, height: 1).fill()
+            }
+            NSColor(srgbRed: 24/255, green: 25/255, blue: 52/255, alpha: 0.62).setFill()
+            NSRect(x: 0, y: 0, width: 160, height: CGFloat(band)).fill()
+        }
 
         let calendar = Calendar(identifier: .gregorian)
         let hour = calendar.component(.hour, from: previewTime)
@@ -117,6 +129,9 @@ struct Dashboard {
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = .byTruncatingTail
             let frame = NSRect(x: 8, y: CGFloat(128-y-8), width: max(0, 153 - timeWidth - 8 - 6), height: 16)
+            (meeting.title as NSString).draw(in: frame.offsetBy(dx: 1, dy: -1), withAttributes: [
+                .font: font, .foregroundColor: color(0x241c39), .paragraphStyle: style
+            ])
             (meeting.title as NSString).draw(in: frame, withAttributes: [
                 .font: font, .foregroundColor: color(peach), .paragraphStyle: style
             ])
@@ -149,7 +164,6 @@ struct Dashboard {
             y -= 20
         }
         if !agents.isEmpty {
-            rect(0, y-8, 160, 20, ground)
             let counts = agentCounts
             let states = Phase.allCases.filter { counts[$0] != nil }
             let spacing = 148 / states.count

@@ -85,8 +85,11 @@ import Testing
                 }
                 let dashboard = try pixels(board)
                 // Exclude the five-pixel fade just above the data rows.
-                let unchanged = (128 - 20 * rows - 5) * 160 * 3
+                let providers = min(rows, 2)
+                let band = 20 * providers + (rows >= 3 ? 20 : 0) + (rows == 4 ? 21 : 0)
+                let unchanged = (128 - band - 5) * 160 * 3
                 #expect(dashboard.starts(with: full.prefix(unchanged)), "\(phase), \(rows) rows, alternate: \(alternate)")
+                #expect(dashboard != full, "\(phase), \(rows) rows, alternate: \(alternate)")
             }
         }
     }
@@ -127,5 +130,5 @@ import Testing
         }
     }
     #expect(skies.count == 8)
-    #expect(rows.count == 1)
+    #expect(rows.count == 8)
 }

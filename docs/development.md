@@ -144,7 +144,7 @@ Deskbit looks for `codexbar` and `gog` in `/opt/homebrew/bin`, `/usr/local/bin`,
 
 ## Rendering and Bluetooth transfers
 
-Each location uses one composition for all displays. The four times of day each have a primary frame and an alternate frame. The MiniToo uses the bottom center 160 × 128 pixels of each 290 × 148 panorama at native resolution. Each data row hides 20 pixels of foreground. The widgets use the primary frame, scaled uniformly and cropped from the top center. Check both landscapes in **Settings → Display**. Switching the landscape must preserve the time of day and vice versa.
+Each location uses one composition for all displays. The four times of day each have a primary frame and an alternate frame. The MiniToo uses the bottom center 160 × 128 pixels of each 290 × 148 panorama at native resolution. Data rows overlay the foreground through a translucent scrim. The widgets use the primary frame, scaled uniformly and cropped from the top center, with data rows on the same translucent scrim. Check both landscapes in **Settings → Display**. Switching the landscape must preserve the time of day and vice versa.
 
 With **Time of day** set to **Automatic**, Deskbit calculates solar elevation for Kota Kinabalu. Sunrise and sunset colors appear between 6° below and 6° above the horizon. Night starts at the end of civil twilight. The clock and meeting times use the Mac’s time zone instead.
 

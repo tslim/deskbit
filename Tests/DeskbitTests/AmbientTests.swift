@@ -56,7 +56,7 @@ import Testing
     #expect(session.frame(board, at: now, animated: true) == dashboard)
     let pixels = try #require(Lossless.rgb(board.render(previewTime: now)))
     let alternate = try #require(Lossless.rgb(board.render(previewTime: now, alternate: true)))
-    #expect(pixels.dropFirst(48 * 160 * 3) == alternate.dropFirst(48 * 160 * 3))
+    #expect(pixels != alternate)
     let clockPixels = try #require(Lossless.rgb(Dashboard().render(previewTime: now)))
     #expect(pixels.prefix(33 * 160 * 3) == clockPixels.prefix(33 * 160 * 3))
 }

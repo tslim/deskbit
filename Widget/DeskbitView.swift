@@ -2,7 +2,9 @@ import SwiftUI
 import WidgetKit
 
 struct DeskbitView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var familyEnvironment
+    var familyOverride: WidgetFamily? = nil
+    private var family: WidgetFamily { familyOverride ?? familyEnvironment }
     private var large: Bool { family == .systemLarge }
     let date: Date
     let content: WidgetSnapshot.Content
@@ -10,38 +12,39 @@ struct DeskbitView: View {
     static let navy = Color(red: 24/255, green: 25/255, blue: 52/255)
     private let cream = Color(red: 1, green: 0.95, blue: 0.82)
     private let peach = Color(red: 1, green: 0.75, blue: 0.51)
+    private let scrim = Color(red: 24/255, green: 25/255, blue: 52/255).opacity(0.62)
 
     var body: some View {
-        Group {
-            if large {
-                VStack(spacing: 0) {
-                    landscape(wide: true)
-                    if !content.isEmpty {
+        GeometryReader { size in
+            ZStack(alignment: large ? .bottom : .trailing) {
+                landscape(wide: large || (family == .systemMedium && content.isEmpty),
+                          clockFraction: family == .systemMedium && !content.isEmpty ? 0.43 : 1)
+                if family != .systemSmall && !content.isEmpty {
+                    if large {
                         rows.fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 10).padding(.bottom, 20)
+                            .padding(.top, 14).padding(.bottom, 20)
+                            .frame(maxWidth: .infinity)
+                            .background(alignment: .top) { scrimBand(vertical: true) }
+                    } else {
+                        rows.frame(width: size.size.width * 0.57)
+                            .frame(maxHeight: .infinity)
+                            .background { scrimBand(vertical: false) }
                     }
                 }
-                .background(Self.navy)
-            } else if family == .systemMedium && content.isEmpty {
-                landscape(wide: true)
-            } else {
-                compactLayout
             }
         }
         .foregroundStyle(cream)
         .monospacedDigit()
     }
 
-    private var compactLayout: some View {
-        GeometryReader { size in
-            HStack(spacing: 0) {
-                landscape(wide: false)
-                    .frame(width: content.isEmpty ? size.size.width : size.size.width * 0.43)
-                if !content.isEmpty {
-                    rows.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Self.navy)
-                }
-            }
+    private func scrimBand(vertical: Bool) -> some View {
+        ZStack(alignment: vertical ? .top : .leading) {
+            scrim
+            LinearGradient(stops: [
+                .init(color: Self.navy.opacity(0), location: 0),
+                .init(color: scrim, location: 1)
+            ], startPoint: vertical ? .top : .leading, endPoint: vertical ? .bottom : .trailing)
+            .frame(width: vertical ? nil : 18, height: vertical ? 18 : nil)
         }
     }
 
@@ -67,7 +70,7 @@ struct DeskbitView: View {
         return Text(verbatim: date.formatted(style).uppercased())
     }
 
-    private func landscape(wide: Bool) -> some View {
+    private func landscape(wide: Bool, clockFraction: CGFloat) -> some View {
         let scene = Scenery(landscape: content.landscape ?? .kundasang, phase: content.background ?? .at(date))
         return Color.clear
             .overlay(alignment: .top) {
@@ -78,8 +81,7 @@ struct DeskbitView: View {
                 LinearGradient(stops: [
                     .init(color: Self.navy.opacity(0.28), location: 0),
                     .init(color: .clear, location: 0.45),
-                    .init(color: .clear, location: 0.79),
-                    .init(color: large && !content.isEmpty ? Self.navy : .clear, location: 1)
+                    .init(color: .clear, location: 1)
                 ], startPoint: .top, endPoint: .bottom)
             }
             .overlay {
@@ -96,6 +98,7 @@ struct DeskbitView: View {
                     .shadow(color: Self.navy, radius: 0, x: 1, y: 2)
                     .padding(.horizontal, wide ? 16 : 11)
                     .padding(.top, 10)
+                    .frame(width: geometry.size.width * clockFraction, alignment: .leading)
                 }
             }
     }
@@ -146,6 +149,7 @@ struct DeskbitView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .font(.system(size: large ? 22 : 12, weight: .bold))
         .lineLimit(1)
+        .shadow(color: Self.navy, radius: 0, x: 1, y: 1)
         .padding(.horizontal, large ? 17 : 12)
     }
 

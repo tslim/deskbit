@@ -1,25 +1,17 @@
 import AppKit
 
 extension Scenery {
-    @MainActor func draw(alternate: Bool, rows: Int) -> Bool {
-        guard (0...4).contains(rows) else { return false }
-        let height = 128 - 20 * rows
+    @MainActor func draw(alternate: Bool) -> Bool {
         let name = assetName + (alternate ? "-alt" : "")
         guard let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Art"),
               let image = NSImage(contentsOf: url), image.size.width >= 160, image.size.height >= 128
         else { return false }
 
-        // The MiniToo takes the bottom center of the panorama. Rows cover the foreground.
+        // The MiniToo takes the bottom center of the panorama. Data rows overlay the foreground.
         let left = floor((image.size.width - 160) / 2)
-        image.draw(in: NSRect(x: 0, y: 128-height, width: 160, height: height),
-                   from: NSRect(x: left, y: CGFloat(128-height), width: 160, height: CGFloat(height)),
+        image.draw(in: NSRect(x: 0, y: 0, width: 160, height: 128),
+                   from: NSRect(x: left, y: 0, width: 160, height: 128),
                    operation: .copy, fraction: 1)
-        if rows > 0 {
-            for y in 0..<5 {
-                NSColor(srgbRed: 24/255, green: 25/255, blue: 52/255, alpha: CGFloat(y)/5).setFill()
-                NSRect(x: 0, y: 128-height+4-y, width: 160, height: 1).fill()
-            }
-        }
         return true
     }
 
@@ -30,7 +22,7 @@ extension Scenery {
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = context
         context.imageInterpolation = .none
-        guard draw(alternate: alternate, rows: 0) else { return nil }
+        guard draw(alternate: alternate) else { return nil }
         return canvas
     }
 

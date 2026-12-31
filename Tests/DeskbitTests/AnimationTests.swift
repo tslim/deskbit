@@ -37,7 +37,7 @@ import Testing
     #expect(try !changed(0, 0, 42, 32))
     #expect(try !changed(48, 0, 36, 32))
     #expect(try !changed(120, 0, 40, 16))
-    #expect(try !changed(0, 108, 160, 20))
+    #expect(try !changed(29, 114, 36, 7))
 }
 
 @Test @MainActor func blinkingDoesNotRequireNewBluetoothTransfers() throws {

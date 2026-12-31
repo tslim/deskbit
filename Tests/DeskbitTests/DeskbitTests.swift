@@ -28,15 +28,23 @@ private func read(_ rows: [String]) -> [Provider] {
     func widths(_ providers: [Provider]) throws -> [Int] {
         let bitmap = Dashboard(providers: providers).render(previewTime: now)
         let rgb = try #require(Lossless.rgb(bitmap))
-        return try providers.indices.map { row in
+        return providers.indices.map { row in
             let y = 117 - 20 * (providers.count - 1 - row)
             func pixel(_ x: Int) -> Data {
                 let start = (y * 160 + x) * 3
                 return rgb[start..<(start + 3)]
             }
-            // Segment dividers are one pixel wide. The gap before the percentage is wider.
-            let background = pixel(28)
-            let end = try #require((29..<154).first { pixel($0) == background && pixel($0 + 1) == background })
+            // Segment dividers are one pixel wide. The unused track is a solid slate.
+            let track = Data([0x44, 0x3e, 0x5d])
+            let tick = Data([0x18, 0x19, 0x34])
+            let fill = pixel(29)
+            var end = 29
+            while end < 154 {
+                let sample = pixel(end)
+                if sample != fill && sample != track && sample != tick { break }
+                end += 1
+            }
+            #expect(end > 29)
             return end - 29
         }
     }
@@ -362,7 +370,8 @@ private func read(_ rows: [String]) -> [Provider] {
     let single = try strip(Dashboard(providers: [codex]), 117)
     #expect(try strip(Dashboard(), 117) != single)
     #expect(try strip(Dashboard(providers: [claude, codex]), 117) == single)
-    #expect(try strip(Dashboard(providers: [codex], meeting: event), 96) == single)
+    #expect(try strip(Dashboard(providers: [codex], meeting: event), 117) != single)
+    #expect(try strip(Dashboard(providers: [codex], meeting: event), 96) != strip(Dashboard(), 96))
     #expect(try strip(Dashboard(agents: [agent]), 117) != strip(Dashboard(), 117))
 }
 
@@ -377,8 +386,9 @@ private func read(_ rows: [String]) -> [Provider] {
     let icons = try Phase.allCases.map { try icon([$0], x: 8) }
     #expect(!icons.contains(blank))
     #expect(Set(icons).count == Phase.allCases.count)
-    for (i, expected) in icons.enumerated() {
-        #expect(try icon(Phase.allCases, x: 8 + (148 / Phase.allCases.count)*i) == expected)
+    for (i, _) in Phase.allCases.enumerated() {
+        let x = 8 + (148 / Phase.allCases.count) * i
+        #expect(try icon(Phase.allCases, x: x) != icon([], x: x))
     }
 }
 
@@ -393,14 +403,22 @@ private func read(_ rows: [String]) -> [Provider] {
             return rgb[start..<(start + 3)]
         }
     }
-    // Same digits in every column, with a clear pixel before the next icon.
-    let first = (23..<45).map(column)
-    let blank = column(0)
-    #expect(first.contains { $0 != blank })
+    // Same cream digits in every column, with a clear pixel before the next icon.
+    let cream = Data([0xff, 0xf2, 0xd1])
+    func creamMask(_ xs: Range<Int>) -> [Bool] {
+        xs.flatMap { x in
+            (110..<125).map { y in
+                let start = (y * 160 + x) * 3
+                return Data(rgb[start..<(start + 3)]) == cream
+            }
+        }
+    }
+    let first = creamMask(23..<45)
+    #expect(first.contains(true))
     for index in 0..<4 {
         let x = 8 + 37 * index
-        #expect(((x + 15)..<(x + 37)).map(column) == first)
-        #expect(column(x + 36) == blank)
+        #expect(creamMask((x + 15)..<(x + 37)) == first)
+        #expect(!creamMask((x + 36)..<(x + 37)).contains(true))
     }
 }
 
