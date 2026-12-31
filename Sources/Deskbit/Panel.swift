@@ -211,6 +211,14 @@ struct Panel: View {
                 case .conflict: return "Deskbit won’t overwrite user-extensions/deskbit."
                 }
             }
+            ExtensionSettings(title: "Cursor extension", icon: Self.cursorIcon,
+                              installer: CursorExtension.global, conflictLabel: "Conflict") { status in
+                switch status {
+                case .missing: return "Share agent status from local Cursor sessions via hooks."
+                case .installed: return "Cursor reloads ~/.cursor/hooks.json automatically."
+                case .conflict: return "Deskbit won’t overwrite an existing ~/.cursor/hooks/deskbit.py or invalid hooks.json."
+                }
+            }
             Divider()
             Button("Quit Deskbit") { NSApp.terminate(nil) }.disabled(link.busy && !link.isLive)
         }
@@ -226,6 +234,14 @@ struct Panel: View {
         let workspace = NSWorkspace.shared
         guard let app = workspace.urlForApplication(withBundleIdentifier: "com.githubnext.superego") else {
             return Image(systemName: "bubble.left.and.bubble.right")
+        }
+        return Image(nsImage: workspace.icon(forFile: app.path)).renderingMode(.original).resizable()
+    }()
+
+    private static let cursorIcon: Image = {
+        let workspace = NSWorkspace.shared
+        guard let app = workspace.urlForApplication(withBundleIdentifier: "com.todesktop.230313mzl4w4u92") else {
+            return Image(systemName: "cursorarrow.rays")
         }
         return Image(nsImage: workspace.icon(forFile: app.path)).renderingMode(.original).resizable()
     }()

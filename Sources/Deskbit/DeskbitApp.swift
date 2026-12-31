@@ -13,6 +13,10 @@ struct DeskbitApp: App {
             Self.install(SuperegoExtension.global, name: "Superego",
                          hint: "Loads on the next turn, or run superego extension reload.")
         }
+        if args.count == 2 && args[1] == "--install-cursor-extension" {
+            Self.install(CursorExtension.global, name: "Cursor",
+                         hint: "Cursor reloads ~/.cursor/hooks.json automatically.")
+        }
         if args.dropFirst().first == "--login-item" {
             do {
                 switch args.dropFirst(2).first {

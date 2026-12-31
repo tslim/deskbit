@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+SWIFT_REFERENCE_DATE = 978307200.0
+AGENTS_DIR = Path.home() / "Library" / "Application Support" / "Deskbit" / "Agents"
+
+
+def agent_id_for(payload: dict) -> str:
+    raw = str(payload.get("conversation_id") or payload.get("session_id") or "default")
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return f"cursor-{digest}"
+
+
+def phase_for(payload: dict):
+    event = payload.get("hook_event_name")
+    if event in ("beforeSubmitPrompt", "preToolUse", "postToolUse", "postToolUseFailure", "subagentStart", "subagentStop"):
+        return "running"
+    if event == "stop":
+        status = payload.get("status")
+        if status == "error":
+            return "failed"
+        if status == "aborted":
+            return None
+        return "waiting"
+    if event == "sessionEnd":
+        return None
+    return False
+
+
+def publish(directory: Path, agent_id: str, phase) -> None:
+    target = directory / f"{agent_id}.json"
+    if phase is None:
+        try:
+            target.unlink()
+        except FileNotFoundError:
+            pass
+        return
+
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(directory, 0o700)
+    except OSError:
+        pass
+
+    record = {
+        "id": agent_id,
+        "phase": phase,
+        "timestamp": time.time() - SWIFT_REFERENCE_DATE,
+    }
+    data = json.dumps(record).encode("utf-8")
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{agent_id}-", suffix=".tmp", dir=str(directory))
+    try:
+        os.chmod(tmp_path, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp_path, target)
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except FileNotFoundError:
+            pass
+
+
+def main() -> int:
+    try:
+        raw = sys.stdin.read()
+        if not raw.strip():
+            print("{}")
+            return 0
+        payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            print("{}")
+            return 0
+        phase = phase_for(payload)
+        if phase is not False:
+            directory = Path(os.environ.get("DESKBIT_AGENTS_DIR") or AGENTS_DIR)
+            publish(directory, agent_id_for(payload), phase)
+    except Exception:
+        pass
+    print("{}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
