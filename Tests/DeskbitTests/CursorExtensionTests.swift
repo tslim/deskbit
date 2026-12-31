@@ -126,9 +126,7 @@ import Testing
     #expect(reported[0].phase == .running)
 
     try runHook(["hook_event_name": "stop", "conversation_id": "chat-123", "status": "completed"])
-    reported = agents.read()
-    #expect(reported.count == 1)
-    #expect(reported[0].phase == .waiting)
+    #expect(agents.read().isEmpty)
 
     try runHook(["hook_event_name": "stop", "conversation_id": "chat-123", "status": "error"])
     reported = agents.read()
@@ -153,11 +151,9 @@ import Testing
     #expect(reported.count == 2)
     #expect(reported.allSatisfy { $0.phase == .running })
 
-    // Stopping the parent conversation also cleans up any lingering subagents.
+    // Stopping the parent conversation clears both the parent and any lingering subagents.
     try runHook(["hook_event_name": "stop", "conversation_id": "chat-123", "status": "completed"])
-    reported = agents.read()
-    #expect(reported.count == 1)
-    #expect(reported[0].phase == .waiting)
+    #expect(agents.read().isEmpty)
 
     try runHook(["hook_event_name": "sessionEnd", "conversation_id": "chat-123"])
     #expect(agents.read().isEmpty)

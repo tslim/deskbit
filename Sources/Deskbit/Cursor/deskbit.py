@@ -63,9 +63,7 @@ def phase_for(payload: dict):
         status = payload.get("status")
         if status == "error":
             return "failed"
-        if status == "aborted":
-            return None
-        return "waiting"
+        return None
     if event == "sessionEnd":
         return None
     return False
