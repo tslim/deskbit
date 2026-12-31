@@ -11,16 +11,54 @@ SWIFT_REFERENCE_DATE = 978307200.0
 AGENTS_DIR = Path.home() / "Library" / "Application Support" / "Deskbit" / "Agents"
 
 
-def agent_id_for(payload: dict) -> str:
+def short_hash(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
+def conversation_hash(payload: dict) -> str:
     raw = str(payload.get("conversation_id") or payload.get("session_id") or "default")
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
-    return f"cursor-{digest}"
+    return short_hash(raw)
+
+
+def subagent_key(payload: dict):
+    for field in ("subagent_id", "task_id", "agent_id", "tool_use_id", "generation_id"):
+        value = payload.get(field)
+        if value:
+            return str(value)
+    return None
+
+
+def agent_id_for(payload: dict) -> str:
+    conv = conversation_hash(payload)
+    event = payload.get("hook_event_name")
+    if event in ("subagentStart", "subagentStop"):
+        sub = subagent_key(payload)
+        if sub:
+            return f"cursor-{conv}-sub-{short_hash(sub)}"
+    return f"cursor-{conv}"
+
+
+def clear_subagents(directory: Path, conv_hash: str) -> None:
+    prefix = f"cursor-{conv_hash}-sub-"
+    try:
+        for entry in directory.iterdir():
+            if entry.name.startswith(prefix) and entry.name.endswith(".json"):
+                try:
+                    entry.unlink()
+                except FileNotFoundError:
+                    pass
+    except FileNotFoundError:
+        pass
 
 
 def phase_for(payload: dict):
     event = payload.get("hook_event_name")
-    if event in ("beforeSubmitPrompt", "preToolUse", "postToolUse", "postToolUseFailure", "subagentStart", "subagentStop"):
+    if event in ("beforeSubmitPrompt", "preToolUse", "postToolUse", "postToolUseFailure"):
         return "running"
+    if event == "subagentStart":
+        return "running"
+    if event == "subagentStop":
+        return None if subagent_key(payload) else "running"
     if event == "stop":
         status = payload.get("status")
         if status == "error":
@@ -80,6 +118,9 @@ def main() -> int:
         phase = phase_for(payload)
         if phase is not False:
             directory = Path(os.environ.get("DESKBIT_AGENTS_DIR") or AGENTS_DIR)
+            event = payload.get("hook_event_name")
+            if event in ("stop", "sessionEnd"):
+                clear_subagents(directory, conversation_hash(payload))
             publish(directory, agent_id_for(payload), phase)
     except Exception:
         pass

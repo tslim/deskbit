@@ -141,6 +141,24 @@ import Testing
     try runHook(["hook_event_name": "preToolUse", "conversation_id": "chat-123"])
     #expect(agents.read().first?.phase == .running)
 
+    // Subagents are tracked individually alongside the parent conversation.
+    try runHook(["hook_event_name": "subagentStart", "conversation_id": "chat-123", "subagent_id": "sub-1"])
+    try runHook(["hook_event_name": "subagentStart", "conversation_id": "chat-123", "subagent_id": "sub-2"])
+    reported = agents.read()
+    #expect(reported.count == 3)
+    #expect(reported.allSatisfy { $0.phase == .running })
+
+    try runHook(["hook_event_name": "subagentStop", "conversation_id": "chat-123", "subagent_id": "sub-1"])
+    reported = agents.read()
+    #expect(reported.count == 2)
+    #expect(reported.allSatisfy { $0.phase == .running })
+
+    // Stopping the parent conversation also cleans up any lingering subagents.
+    try runHook(["hook_event_name": "stop", "conversation_id": "chat-123", "status": "completed"])
+    reported = agents.read()
+    #expect(reported.count == 1)
+    #expect(reported[0].phase == .waiting)
+
     try runHook(["hook_event_name": "sessionEnd", "conversation_id": "chat-123"])
     #expect(agents.read().isEmpty)
 }

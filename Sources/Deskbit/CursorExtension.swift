@@ -6,7 +6,7 @@ struct CursorExtension: ExtensionInstaller {
     static let global = CursorExtension(home: FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".cursor", isDirectory: true))
 
-    static let hookEvents = ["beforeSubmitPrompt", "preToolUse", "stop", "sessionEnd"]
+    static let hookEvents = ["beforeSubmitPrompt", "preToolUse", "subagentStart", "subagentStop", "stop", "sessionEnd"]
     static let hookCommand = "./hooks/deskbit.py"
 
     var hooksDirectory: URL { home.appendingPathComponent("hooks", isDirectory: true) }
