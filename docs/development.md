@@ -123,9 +123,10 @@ To check the same data Deskbit requests, run:
 
 ```sh
 codexbar usage --source oauth --no-credits --provider both --json --no-color
+codexbar usage --source auto --no-credits --provider cursor --json --no-color
 ```
 
-Look for a `primary` or `secondary` window with `windowMinutes` equal to `10080` and `usedPercent` between 0 and 100. Deskbit uses `resetsAt` from that same window. It rejects errors, estimates, readings older than 15 minutes, and windows that have already reset. A missing reset time leaves the countdown blank.
+Look for a Codex or Claude `primary` or `secondary` window with `windowMinutes` equal to `10080` and `usedPercent` between 0 and 100. Cursor uses its monthly `primary` window. Deskbit uses `resetsAt` from that same window. It rejects errors, estimates, readings older than 15 minutes, and windows that have already reset. A missing reset time leaves the countdown blank. If a later refresh fails, Deskbit keeps the last good reading until that 15-minute window ends.
 
 Deskbit looks for `codexbar` and `gog` in `/opt/homebrew/bin`, `/usr/local/bin`, then the app’s `PATH`. The menu bar app can have a different `PATH` from your shell.
 

@@ -24,6 +24,19 @@ private func read(_ rows: [String]) -> [Provider] {
     #expect(read([row("codex", #"{"windowMinutes":10080,"usedPercent":99,"resetsAt":"2026-12-10T12:00:00Z"}"#)]).isEmpty)
 }
 
+@Test func failedRefreshKeepsRecentProviderReadings() {
+    let cursor = Provider(id: "cursor", percent: 7, reset: now.addingTimeInterval(86400))
+    let codex = Provider(id: "codex", percent: 99, reset: now.addingTimeInterval(86400))
+    let seen = ["codex": now, "cursor": now]
+    let kept = Readings.merging(previous: [codex, cursor], next: [codex], seen: seen, now: now.addingTimeInterval(60))
+    #expect(kept.providers == [codex, cursor])
+    let expired = Readings.merging(previous: [codex, cursor], next: [codex], seen: seen, now: now.addingTimeInterval(900))
+    #expect(expired.providers == [codex])
+    let reset = Readings.merging(previous: [cursor], next: [], seen: ["cursor": now],
+                                 now: now.addingTimeInterval(86400))
+    #expect(reset.providers.isEmpty)
+}
+
 @Test @MainActor func usageBarsShareWidthAndExpandWithShorterLabels() throws {
     func widths(_ providers: [Provider]) throws -> [Int] {
         let bitmap = Dashboard(providers: providers).render(previewTime: now)

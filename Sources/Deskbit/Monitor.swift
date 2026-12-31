@@ -69,6 +69,7 @@ final class Monitor: ObservableObject {
     private var watcher: AgentWatcher?
     private var lastScan = Date.distantPast
     private var schedule = RefreshSchedule()
+    private var providerSeen: [String: Date] = [:]
 
     init() {
         link.onLiveReady = { [weak self] in self?.tick() }
@@ -88,6 +89,7 @@ final class Monitor: ObservableObject {
         meetings = []
         dashboard.meeting = nil
         dashboard.providers = []
+        providerSeen = [:]
         updated = nil
         link.wake()
         tick()
@@ -144,9 +146,12 @@ final class Monitor: ObservableObject {
                     calendarIssue = fetched == nil ? "Check Google Calendar access" : nil
                 }
             }
-            let providers = await usage
+            let fetched = await usage
             guard !Task.isCancelled else { return }
-            if providers != dashboard.providers { dashboard.providers = providers }
+            let merged = Readings.merging(previous: dashboard.providers, next: fetched,
+                                          seen: providerSeen, now: Date())
+            providerSeen = merged.seen
+            if merged.providers != dashboard.providers { dashboard.providers = merged.providers }
             updated = Date()
             refreshTask = nil
             tick()

@@ -154,7 +154,7 @@ Click the gear to open Settings. Use the back arrow to return to the preview.
 
 ### Codex, Claude and Cursor
 
-Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit reads weekly Codex and Claude usage and monthly Cursor billing-cycle usage automatically. It hides unavailable or expired readings until CodexBar returns a valid quota. For Cursor, CodexBar reads your cursor.com browser session (Safari first): log in at cursor.com in Safari and grant CodexBar Full Disk Access if it asks.
+Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit reads weekly Codex and Claude usage and monthly Cursor billing-cycle usage automatically. The CodexBar menu bar app does not need to stay open. It hides unavailable or expired readings until CodexBar returns a valid quota. A failed refresh keeps the last good reading for up to 15 minutes. For Cursor, CodexBar reads your cursor.com browser session (Safari first): log in at cursor.com in Safari and grant CodexBar Full Disk Access if it asks.
 
 ### Google Calendar
 
@@ -225,7 +225,7 @@ Anyone who can see the MiniToo can read the current image. Disconnecting the spe
 | Music works or the battery appears, but the display does not update | Close the Divoom phone app. Leave **Live updates** on. Deskbit retries the saved display 15 seconds after a failed attempt. Look for **Last sent** below the preview. |
 | Bluetooth permission prompt after an update | A local rebuild can change the app’s signature. Click **Allow** or enable Deskbit in **System Settings → Privacy & Security → Bluetooth**. |
 | You want to switch displays | Turn **Live updates** off. Keep only the new MiniToo in range, then turn it on again. |
-| Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. |
+| Usage is missing | Select **Dashboard**. Check that [CodexBar returns weekly data](docs/development.md#check-usage-data), then refresh. Cursor usage uses the CodexBar CLI and does not require the CodexBar app to stay open. |
 | Meetings are missing | Check that a meeting is in progress or starts later today. Then check the account’s Calendar permission in `gog` and the calendar ID. |
 | Superego status is missing | Check **General → Superego extension**, then check that Deskbit is enabled in Superego’s **Settings → Extensions & MCP** after the next turn. For **Conflict**, [check the installed extension](docs/development.md#manage-the-superego-extension). |
 | Pi status is missing | Check **General → Pi extension** and run `/reload`. If you see **Existing file**, [check the installed extension](docs/development.md#manage-the-pi-extension). |

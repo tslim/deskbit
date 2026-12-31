@@ -131,6 +131,24 @@ enum Readings {
         }
     }
 
+    // Keep a provider through a failed CodexBar refresh until the last good
+    // reading would have expired. A closed CodexBar window should not blank Cursor.
+    static func merging(previous: [Provider], next: [Provider], seen: [String: Date],
+                        now: Date) -> (providers: [Provider], seen: [String: Date]) {
+        var seen = seen
+        for provider in next { seen[provider.id] = now }
+        let held = previous.filter { provider in
+            guard !next.contains(where: { $0.id == provider.id }),
+                  let at = seen[provider.id], now.timeIntervalSince(at) < 900
+            else { return false }
+            return provider.reset.map { $0 > now } ?? true
+        }
+        let combined = next + held
+        let providers = ["codex", "claude", "cursor"].compactMap { id in combined.first { $0.id == id } }
+        seen = seen.filter { now.timeIntervalSince($0.value) < 900 }
+        return (providers, seen)
+    }
+
     private struct Events: Decodable {
         struct Event: Decodable {
             struct EventTime: Decodable { let dateTime: String? }

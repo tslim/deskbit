@@ -68,9 +68,17 @@ enum Sources {
             async let quotas = output("codexbar", ["usage", "--source", "oauth", "--no-credits",
                                                    "--provider", "both", "--json", "--no-color"])
             // Cursor rejects the oauth source; CodexBar resolves its browser session itself.
-            async let cursor = output("codexbar", ["usage", "--source", "auto", "--no-credits",
-                                                   "--provider", "cursor", "--json", "--no-color"])
-            return Readings.providers(usages: [await quotas, await cursor], now: Date())
+            let cursorArgs = ["usage", "--source", "auto", "--no-credits",
+                              "--provider", "cursor", "--json", "--no-color"]
+            async let cursor = output("codexbar", cursorArgs)
+            let quotaData = await quotas
+            var cursorData = await cursor
+            var providers = Readings.providers(usages: [quotaData, cursorData], now: Date())
+            if !providers.contains(where: { $0.id == "cursor" }) {
+                cursorData = output("codexbar", cursorArgs)
+                providers = Readings.providers(usages: [quotaData, cursorData], now: Date())
+            }
+            return providers
         }.value
     }
 
