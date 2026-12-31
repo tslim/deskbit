@@ -101,15 +101,31 @@ enum Readings {
     }
 
     static func providers(usage: Data, now: Date) -> [Provider] {
-        let rows = records(usage)
-        return ["codex", "claude"].compactMap { id in
+        providers(rows: records(usage), now: now)
+    }
+
+    static func providers(usages: [Data], now: Date) -> [Provider] {
+        providers(rows: usages.flatMap(records), now: now)
+    }
+
+    private static func providers(rows: [Record], now: Date) -> [Provider] {
+        ["codex", "claude", "cursor"].compactMap { id in
             guard let value = rows.first(where: { $0.provider == id })?.usage,
                   value.dataConfidence == nil || value.dataConfidence == "exact",
                   let timestamp = date(value.updatedAt),
-                  (-60...900).contains(now.timeIntervalSince(timestamp)),
-                  let week = [value.primary, value.secondary].compactMap({ $0 }).first(where: { $0.windowMinutes == 10080 }),
-                  let percent = week.usedPercent, (0...100).contains(percent) else { return nil }
-            let reset = date(week.resetsAt)
+                  (-60...900).contains(now.timeIntervalSince(timestamp))
+            else { return nil }
+            // Codex and Claude report a weekly window; Cursor reports its monthly
+            // billing-cycle window (variable minutes) as the primary window.
+            let window: Window?
+            if id == "cursor" {
+                window = value.primary ?? value.secondary
+                guard let window, window.windowMinutes != nil || window.resetsAt != nil else { return nil }
+            } else {
+                window = [value.primary, value.secondary].compactMap({ $0 }).first(where: { $0.windowMinutes == 10080 })
+            }
+            guard let window, let percent = window.usedPercent, (0...100).contains(percent) else { return nil }
+            let reset = date(window.resetsAt)
             if let reset, reset <= now { return nil }
             return Provider(id: id, percent: Int(percent.rounded()), reset: reset)
         }

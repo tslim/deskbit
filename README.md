@@ -152,9 +152,9 @@ Click the gear to open Settings. Use the back arrow to return to the preview.
 
 ## Integrations
 
-### Codex and Claude
+### Codex, Claude and Cursor
 
-Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit reads weekly usage automatically. It hides unavailable or expired readings until CodexBar returns a valid weekly quota.
+Install the [CodexBar CLI](https://github.com/steipete/CodexBar) and sign in to the providers you use. Deskbit reads weekly Codex and Claude usage and monthly Cursor billing-cycle usage automatically. It hides unavailable or expired readings until CodexBar returns a valid quota. For Cursor, CodexBar reads your cursor.com browser session (Safari first): log in at cursor.com in Safari and grant CodexBar Full Disk Access if it asks.
 
 ### Google Calendar
 

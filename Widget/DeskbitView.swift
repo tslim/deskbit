@@ -167,11 +167,12 @@ struct DeskbitView: View {
     }
 
     private func quota(_ provider: Provider) -> some View {
-        let codex = provider.id == "codex"
-        let tint = codex ? Color(red: 0.5, green: 0.79, blue: 1) : Color(red: 1, green: 0.61, blue: 0.42)
+        let tint = provider.id == "codex" ? Color(red: 0.5, green: 0.79, blue: 1)
+            : provider.id == "cursor" ? Color(red: 0.91, green: 0.91, blue: 0.91)
+            : Color(red: 1, green: 0.61, blue: 0.42)
         return GridRow {
             art(provider.id).frame(width: iconSize, height: iconSize)
-                .accessibilityLabel(codex ? "Codex" : "Claude")
+                .accessibilityLabel(provider.id.capitalized)
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Color.white.opacity(0.17)

@@ -80,6 +80,31 @@ private func read(_ rows: [String]) -> [Provider] {
     #expect(read([row("codex", short, week)]).first?.resetCountdown(at: now) == nil)
 }
 
+@Test func cursorUsageUsesMonthlyBillingWindow() {
+    let monthly = #"{"windowMinutes":43200,"usedPercent":42.5,"resetsAt":"2027-01-15T00:00:00Z"}"#
+    let reset = Readings.date("2027-01-15T00:00:00Z")
+    #expect(read([row("cursor", monthly, week)])
+        == [Provider(id: "cursor", percent: 43, reset: reset)])
+    #expect(read([row("cursor", "null", monthly)]).first?.percent == 43)
+    let weekly = #"{"windowMinutes":10080,"usedPercent":55,"resetsAt":"2026-12-23T00:00:00Z"}"#
+    #expect(read([row("cursor", weekly)]).first?.percent == 55)
+    #expect(read([row("cursor", #"{"usedPercent":0}"#)]).isEmpty)
+    let all = read([row("cursor", monthly), row("claude", week), row("codex", week)])
+    #expect(all.map(\.id) == ["codex", "claude", "cursor"])
+}
+
+@Test @MainActor func cursorUsageRowRendersWithItsOwnTint() throws {
+    let providers = ["codex", "claude", "cursor"].map { Provider(id: $0, percent: 50, reset: nil) }
+    let rgb = try #require(Lossless.rgb(Dashboard(providers: providers).render(previewTime: now)))
+    func barPixel(_ row: Int) -> Data {
+        let y = 117 - 20 * (providers.count - 1 - row)
+        let start = (y * 160 + 29) * 3
+        return rgb[start..<(start + 3)]
+    }
+    #expect(barPixel(0) == Data([0x7f, 0xca, 0xff]))
+    #expect(barPixel(2) == Data([0xe8, 0xe8, 0xe8]))
+}
+
 @Test func resetCountdownChangesUnitsAtDayAndHourBoundaries() {
     func remaining(_ seconds: TimeInterval) -> String? {
         Provider(id: "codex", percent: 42, reset: now.addingTimeInterval(seconds)).resetCountdown(at: now)

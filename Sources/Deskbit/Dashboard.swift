@@ -60,7 +60,7 @@ struct Dashboard {
         let ground = 0x181934, cream = 0xfff2d1, peach = 0xffbf81
         rect(0, 0, 160, 128, ground)
         let sky = scene(at: previewTime)
-        let visible = activeProviders(at: previewTime).prefix(2)
+        let visible = activeProviders(at: previewTime).prefix(3)
         let meetingTime = meeting?.timeLabel(at: previewTime)
         let rows = visible.count + (agents.isEmpty ? 0 : 1) + (meetingTime == nil ? 0 : 1)
         _ = sky.draw(alternate: alternate, rows: rows)
@@ -137,7 +137,7 @@ struct Dashboard {
         let barWidth = max(0, percentEdge - percentWidth - gap - barStart)
 
         for (provider, percent, countdown) in usage.reversed() {
-            let ink = provider.id == "codex" ? 0x7fcaff : 0xff9c6b
+            let ink = provider.id == "codex" ? 0x7fcaff : provider.id == "cursor" ? 0xe8e8e8 : 0xff9c6b
             image(provider.id, 8, y-7, 15, 15)
             rect(barStart, y-3, barWidth, 7, 0x443e5d)
             rect(barStart, y-3, Int((Double(barWidth) * Double(provider.percent) / 100).rounded()), 7, ink)

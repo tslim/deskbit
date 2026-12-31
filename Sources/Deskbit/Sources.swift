@@ -65,9 +65,12 @@ enum Sources {
 
     static func usage() async -> [Provider] {
         await Task.detached(priority: .utility) {
-            let quotas = output("codexbar", ["usage", "--source", "oauth", "--no-credits",
-                                              "--provider", "both", "--json", "--no-color"])
-            return Readings.providers(usage: quotas, now: Date())
+            async let quotas = output("codexbar", ["usage", "--source", "oauth", "--no-credits",
+                                                   "--provider", "both", "--json", "--no-color"])
+            // Cursor rejects the oauth source; CodexBar resolves its browser session itself.
+            async let cursor = output("codexbar", ["usage", "--source", "auto", "--no-credits",
+                                                   "--provider", "cursor", "--json", "--no-color"])
+            return Readings.providers(usages: [await quotas, await cursor], now: Date())
         }.value
     }
 
