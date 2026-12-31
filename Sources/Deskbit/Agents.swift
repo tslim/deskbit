@@ -99,7 +99,11 @@ struct Agents {
                 agent.pid = nil
             }
         }
-        return age < 86400 ? agent : nil
+        // Cursor hooks are short-lived processes with no heartbeat or PID, so a
+        // running record whose turn ended without a stop hook would otherwise
+        // linger for a day. Expire those quickly; failures stay dismissible.
+        let lifetime: TimeInterval = agent.id.hasPrefix("cursor-") && agent.phase == .running ? 300 : 86400
+        return age < lifetime ? agent : nil
     }
 
     func read(now: Date = Date()) -> [Agent] {

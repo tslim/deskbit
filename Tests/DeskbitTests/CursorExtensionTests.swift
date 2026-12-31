@@ -157,4 +157,31 @@ import Testing
 
     try runHook(["hook_event_name": "sessionEnd", "conversation_id": "chat-123"])
     #expect(agents.read().isEmpty)
+
+    // A subagent's own preToolUse conversation must not leak as a top-level
+    // record when the subagent finishes; the parent keeps running.
+    try runHook(["hook_event_name": "beforeSubmitPrompt", "conversation_id": "chat-456"])
+    try runHook(["hook_event_name": "subagentStart", "conversation_id": "chat-456", "subagent_id": "sub-9"])
+    try runHook(["hook_event_name": "preToolUse", "conversation_id": "sub-chat-9"])
+    #expect(agents.read().count == 3)
+    try runHook(["hook_event_name": "subagentStop", "conversation_id": "sub-chat-9",
+                 "parent_conversation_id": "chat-456", "subagent_id": "sub-9",
+                 "agent_transcript_path": "/transcripts/123e4567-e89b-12d3-a456-426614174000.txt"])
+    #expect(agents.read().count == 2)
+    try runHook(["hook_event_name": "stop", "conversation_id": "chat-456", "status": "completed"])
+    #expect(agents.read().isEmpty)
+}
+
+@Test func cursorRunningRecordsExpireQuicklyButFailuresPersist() throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? files.removeItem(at: folder) }
+    let agents = Agents(directory: folder)
+    let now = Date()
+    try agents.update("cursor-stale", "running", now: now.addingTimeInterval(-600))
+    try agents.update("cursor-failed", "failed", now: now.addingTimeInterval(-700))
+    try agents.update("pi-stale", "running", now: now.addingTimeInterval(-600))
+    try agents.update("cursor-recent", "running", now: now.addingTimeInterval(-240))
+    try agents.update("cursor-fresh", "running", now: now)
+    #expect(agents.read(now: now).map(\.id) == ["cursor-fresh", "cursor-recent", "pi-stale", "cursor-failed"])
 }

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -49,6 +50,28 @@ def clear_subagents(directory: Path, conv_hash: str) -> None:
                     pass
     except FileNotFoundError:
         pass
+
+
+UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
+
+def leaked_conversation_hashes(payload: dict) -> list:
+    # A subagent's preToolUse carries its own conversation_id, which publishes a
+    # top-level cursor-<hash> record that no parent stop will ever clear. On
+    # subagentStop, identify that record by a conversation distinct from the
+    # parent, or by a conversation UUID embedded in the subagent transcript path.
+    parent = payload.get("parent_conversation_id")
+    parent_hash = short_hash(str(parent)) if parent else None
+    hashes = []
+    top = conversation_hash(payload)
+    if parent_hash and parent_hash != top:
+        hashes.append(top)
+    for field in ("agent_transcript_path", "transcript_path"):
+        for token in UUID_PATTERN.findall(str(payload.get(field) or "")):
+            token_hash = short_hash(token)
+            if token_hash != parent_hash and token_hash not in hashes:
+                hashes.append(token_hash)
+    return hashes
 
 
 def phase_for(payload: dict):
@@ -120,6 +143,9 @@ def main() -> int:
             if event in ("stop", "sessionEnd"):
                 clear_subagents(directory, conversation_hash(payload))
             publish(directory, agent_id_for(payload), phase)
+            if event == "subagentStop":
+                for conv_hash in leaked_conversation_hashes(payload):
+                    publish(directory, f"cursor-{conv_hash}", None)
     except Exception:
         pass
     print("{}")
